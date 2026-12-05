@@ -4,6 +4,8 @@ export class Controls {
   keys = new Set<string>();
   touch = new Set<string>();
   connected = false;
+  autoAccelerate = false;
+  private pointers = new Map<number, string>();
   private previousButtons: boolean[] = [];
   onAction: (action: string) => void = () => {};
   constructor() {
@@ -42,19 +44,43 @@ export class Controls {
       el.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         el.setPointerCapture(event.pointerId);
-        this.touch.add(control);
-        el.classList.add('pressed');
+        this.pointers.set(event.pointerId, control);
+        this.refreshTouch();
       });
-      const release = () => {
-        this.touch.delete(control);
-        el.classList.remove('pressed');
+      // Slide the same thumb between steering arrows without lifting it.
+      el.addEventListener('pointermove', (event) => {
+        if (
+          !this.pointers.has(event.pointerId) ||
+          !['left', 'right'].includes(control)
+        )
+          return;
+        const rect = el.parentElement!.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width;
+        this.pointers.set(
+          event.pointerId,
+          x < 0.43 ? 'left' : x > 0.57 ? 'right' : 'neutral',
+        );
+        this.refreshTouch();
+      });
+      const release = (event: PointerEvent) => {
+        this.pointers.delete(event.pointerId);
+        this.refreshTouch();
       };
       el.addEventListener('pointerup', release);
       el.addEventListener('pointercancel', release);
       el.addEventListener('lostpointercapture', release);
     }
   }
+  private refreshTouch() {
+    this.touch = new Set(this.pointers.values());
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-control]')
+      .forEach((el) => {
+        el.classList.toggle('pressed', this.touch.has(el.dataset.control!));
+      });
+  }
   clear() {
+    this.pointers.clear();
     this.keys.clear();
     this.touch.clear();
     document
@@ -68,7 +94,7 @@ export class Controls {
     let steer =
       (has('KeyA', 'ArrowLeft') || this.touch.has('left') ? 1 : 0) -
       (has('KeyD', 'ArrowRight') || this.touch.has('right') ? 1 : 0);
-    let handbrake = has('Space');
+    let handbrake = has('Space') || this.touch.has('drift');
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     this.connected = !!pad;
     if (pad) {
@@ -88,6 +114,9 @@ export class Controls {
         this.previousButtons[index] = pressed;
       }
     }
+    // Auto-go is only armed by the active touch driving screen, never menus.
+    if (this.autoAccelerate && !pad) throttle = Math.max(throttle, 1);
+    if (brake > 0 || handbrake) throttle = 0;
     return { throttle, brake, steer, handbrake };
   }
 }

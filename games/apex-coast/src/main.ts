@@ -130,14 +130,33 @@ async function boot() {
     world.light.shadow.map?.dispose();
     world.light.shadow.map = null;
     renderer.shadowMap.enabled = quality !== 'low';
-    renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    resizeViewport();
+  }
+  function resizeViewport() {
+    const viewport = window.visualViewport;
+    // Browser chrome changes the visible height; pinch scale must not resize the world.
+    const width = Math.round(
+      viewport ? viewport.width * viewport.scale : innerWidth,
+    );
+    const height = Math.round(
+      viewport ? viewport.height * viewport.scale : innerHeight,
+    );
+    document.documentElement.style.setProperty('--play-width', `${width}px`);
+    document.documentElement.style.setProperty('--play-height', `${height}px`);
+    renderer.setSize(width, height);
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
   function applyTouch() {
     const touch = save.touch || matchMedia('(pointer: coarse)').matches;
     document.body.classList.toggle('touch', touch);
     $('touch-controls').classList.toggle('show', touch);
+    document.body.classList.toggle('auto-go', touch && save.autoAccelerate);
+    $('touch-auto').setAttribute('aria-pressed', String(save.autoAccelerate));
+    $('touch-auto').textContent = save.autoAccelerate
+      ? 'AUTO GO · ON'
+      : 'AUTO GO · OFF';
+    $<HTMLInputElement>('auto-accelerate').checked = save.autoAccelerate;
   }
   function setCar(index: number) {
     if (car) {
@@ -540,6 +559,15 @@ async function boot() {
   $('sound-button').onclick = () => action('mute');
   $('touch-camera').onclick = () => action('camera');
   $('touch-reset').onclick = recover;
+  function setAutoAccelerate(enabled: boolean) {
+    save.autoAccelerate = enabled;
+    controls.clear();
+    applyTouch();
+    persist();
+  }
+  $('touch-auto').onclick = () => setAutoAccelerate(!save.autoAccelerate);
+  $('auto-accelerate').onchange = () =>
+    setAutoAccelerate($<HTMLInputElement>('auto-accelerate').checked);
   function openSettings() {
     if (phase === 'driving') pause();
     controls.clear();
@@ -584,10 +612,29 @@ async function boot() {
     applyTouch();
     persist();
   };
-  window.addEventListener('resize', () => {
-    applyGraphics();
+  let portrait = innerHeight > innerWidth;
+  const onResize = () => {
+    resizeViewport();
     applyTouch();
-  });
+    const nextPortrait = innerHeight > innerWidth;
+    if (portrait !== nextPortrait) {
+      controls.clear();
+      if (phase === 'driving') pause();
+      portrait = nextPortrait;
+    }
+  };
+  window.addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
+  // Safari gesture events complement touch-action without disabling menu zoom.
+  for (const name of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(
+      name,
+      (event) => {
+        if (phase === 'driving') event.preventDefault();
+      },
+      { passive: false },
+    );
+  }
   window.addEventListener('blur', () => {
     if (phase === 'driving') pause();
   });
@@ -630,6 +677,11 @@ async function boot() {
         lowFrameTime = 0;
       }
     }
+    controls.autoAccelerate =
+      phase === 'driving' &&
+      countdown <= 0 &&
+      save.autoAccelerate &&
+      document.body.classList.contains('touch');
     const input = controls.read();
     if (phase === 'driving') {
       if (countdown > 0) {

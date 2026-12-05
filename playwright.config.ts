@@ -27,6 +27,14 @@ export default defineConfig({
       },
     },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },
+    {
+      name: 'ipad-chromium',
+      testMatch: '**/ipad.spec.ts',
+      use: {
+        ...devices['iPad (gen 7) landscape'],
+        defaultBrowserType: 'chromium',
+      },
+    },
   ],
   webServer: {
     command: 'npm run preview',

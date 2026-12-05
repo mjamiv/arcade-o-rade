@@ -6,7 +6,7 @@ Mike requested an engaging racing game for his son, realistic-looking graphics, 
 
 ## Implementation assumptions (open to revision)
 
-Working name: **Apex Coast**. Original unbranded vehicles; scenic coastal circuit; time-trial championship (three laps) and unrestricted practice; no combat, purchases, ads, or accounts. Three vehicle classes: lightweight rear-drive GT, all-wheel-drive rally hatch, and heavier four-wheel-drive pickup. Keyboard, gamepad, and multitouch controls. Adjustable assists default on. Mike confirmed phone/tablet as the primary device and supplied no favorite vehicles or games. Age is unspecified; no age is assumed.
+Working name: **Apex Coast**. Original unbranded vehicles; scenic coastal circuit; time-trial championship (three laps) and unrestricted practice; no combat, purchases, ads, or accounts. Three vehicle classes: lightweight rear-drive GT, all-wheel-drive rally hatch, and heavier four-wheel-drive pickup. Keyboard, gamepad, and multitouch controls. Adjustable assists default on. Mike confirmed phone/tablet as the primary device and later identified Mario Kart as his son’s favorite control reference. Age is unspecified; no age is assumed.
 
 ## Core loop
 
@@ -39,3 +39,9 @@ Primary target: phones and tablets, aiming for 30 FPS with adaptive resolution a
 ## Deferred
 
 AI opponents, multiplayer, licensed vehicle brands, damage/deformation, tuning shop, additional tracks, wheel/pedal hardware support, cloud saves, weather, and engineering validation. No claim these exist in this first playable.
+
+## iPad touch update — December 2026
+
+Mike requested stable iPad landscape framing and child-friendly, kart-inspired controls after an accidental zoom displaced the game. Touch play now defaults to Auto Go (toggleable and persisted), with large left/right steering arrows that support sliding the same thumb between directions, a brake/reverse pedal, and a drift/handbrake pedal. Manual gas remains available. Brake and handbrake take priority over throttle. Auto Go never applies to keyboard-only or connected-gamepad play, menus, countdowns, or paused simulation.
+
+This is a control adaptation, not Mario Kart mechanics: no items, drift-charge boost, auto-steering, opponents, or licensed assets. Existing physics, circuit, assist categories and best times are unchanged; no record migration is needed. Rotation pauses driving and clears held touches. Safari visual viewport changes resize the game and UI together, gameplay suppresses touch zoom/pan gestures, and menus retain zoom and scrolling. Fullscreen is not required.

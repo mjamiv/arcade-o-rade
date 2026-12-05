@@ -43,3 +43,11 @@ The production build is approximately **808 KB on disk** before notices, with it
 10 unit/integration tests and 12 browser scenarios passed locally. Two platform-specific scenarios intentionally skip the irrelevant project (keyboard case on mobile; multitouch case on desktop). The tests include the root studio deployment fixture and arcade integration.
 
 GitHub's GPU-less runner initially timed out on two concurrent desktop rendering scenarios. CI now serializes browser sessions and uses a 960×540 desktop viewport; mobile touch coverage and all behavioral assertions remain unchanged. A full local run with the same software-rendering CI configuration passed, including all 12 browser scenarios in 46 seconds.
+
+## iPad landscape / kart-inspired touch update — 2026-12-05
+
+- Desktop-host iPad emulation: simultaneous steering + drift, slide-to-change steering direction, braking overriding Auto Go, cancellation/release, manual gas + steering, rapid taps, pinch gestures, orientation pause/resume, camera and recovery, saved preference and existing-best preservation.
+- Landscape layout coverage: 1024×660, 1080×690, 1180×720, 1366×900, plus 844×390 short landscape and portrait rotation. Screenshots of the garage and driving view were actually viewed.
+- Playwright WebKit 26.6 on macOS with an iPad device profile passed start/Auto Go, manual-gas toggle, pause/resume, portrait/landscape rotation, visible-canvas sizing, and settings with no page errors; its driving screenshot was viewed. Multitouch pinch and sliding-input automation uses Chromium CDP, not WebKit.
+- Physical iPad Safari, browser-toolbar animation, OS gestures, safe-area cutouts, battery/thermal performance and the intended player's comfort remain device-playtest gaps. Emulation is not physical-device certification.
+- No circuit, physics, record-key or save-version changes. The existing physics suite still exercises valid three-lap runs for all three vehicles.
