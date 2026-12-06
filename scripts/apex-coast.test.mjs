@@ -159,3 +159,21 @@ test('save parsing tolerates corruption and rejects impossible values', () => {
   assert.deepEqual(saved.bests, { 'summit-unassisted': 90 });
   assert.equal(saved.assists, false);
 });
+
+test('touch auto-go defaults on and preserves explicit preferences and existing lap records', () => {
+  assert.equal(parseSave(null).autoAccelerate, true);
+  const saved = parseSave(
+    JSON.stringify({
+      version: 1,
+      autoAccelerate: false,
+      bests: { 'vantage-assisted': 99 },
+    }),
+  );
+  assert.equal(saved.autoAccelerate, false);
+  assert.deepEqual(saved.bests, { 'vantage-assisted': 99 });
+  assert.equal(
+    parseSave(JSON.stringify({ version: 1, autoAccelerate: 'false' }))
+      .autoAccelerate,
+    true,
+  );
+});

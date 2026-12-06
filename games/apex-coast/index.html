@@ -149,7 +149,15 @@
           <button data-control="left" aria-label="Steer left">‹</button
           ><button data-control="right" aria-label="Steer right">›</button>
         </div>
+        <button id="touch-auto" aria-pressed="true">AUTO GO · ON</button>
         <div class="touch-pedals">
+          <button
+            data-control="drift"
+            class="touch-drift"
+            aria-label="Drift handbrake"
+          >
+            DRIFT<small>HOLD + STEER</small>
+          </button>
           <button
             data-control="brake"
             class="touch-brake"
@@ -242,7 +250,24 @@
           ></span
         ><input type="checkbox" id="touch-toggle"
       /></label>
+      <label class="setting"
+        ><span
+          >Auto-accelerate<small
+            >Touch driving: just steer! Brake or drift to slow down.</small
+          ></span
+        ><input type="checkbox" id="auto-accelerate" checked
+      /></label>
       <div class="controls-guide">
+        <h3>TOUCH DRIVING</h3>
+        <p>
+          Hold or slide across the left arrows to steer. Auto Go keeps you
+          moving. Hold BRAKE to slow down or reverse; hold DRIFT with a steering
+          arrow for a handbrake turn. Release to straighten up.
+        </p>
+        <p>
+          Tap AUTO GO to switch to manual GAS. ↻ puts you back on the road. Turn
+          your iPad sideways for the widest view; rotation pauses your drive.
+        </p>
         <h3>THE BASICS</h3>
         <p>
           <kbd>W / ↑</kbd> Accelerate &nbsp; <kbd>S / ↓</kbd> Brake; hold at a

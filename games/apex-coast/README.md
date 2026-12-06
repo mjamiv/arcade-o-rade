@@ -46,3 +46,9 @@ Root build and preview reproduce the real Pages path. `?debug` adds a read-only 
 ## Release boundaries
 
 No accounts, network gameplay, analytics, purchases, downloaded car models, or runtime CDN dependencies. Saves do not sync between devices. WebGL 2 is required. Mobile emulation is not a substitute for testing the actual phone/tablet; use Low graphics if needed. AI opponents, additional tracks, licensed vehicles, and physical steering-wheel support are future scope, not shipped features.
+
+## iPad quick start
+
+Open the game in Safari, rotate to landscape, then tap **Drive the Coast**. **Auto Go** is on by default: hold or slide across the left arrows to steer. Hold **BRAKE** to slow down (keep holding at a stop to reverse). Hold **DRIFT** while steering for a handbrake turn. Tap **AUTO GO** off if you prefer to hold **GAS** yourself. ↻ returns the car to the road, and Ⅱ pauses. Rotation pauses the drive automatically.
+
+The controls are kart-inspired; there are no item attacks or drift boosts. Device/browser zoom already applied before loading may need resetting once. The game does not require fullscreen or Home Screen installation.

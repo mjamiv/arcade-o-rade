@@ -1,5 +1,14 @@
 # Changelog
 
+## iPad touch update — 2026-12-05
+
+- Landscape-safe viewport sizing, including Safari toolbar height changes and safe-area padding.
+- Prevent accidental gameplay double-tap/pinch zoom; preserve accessible menu zoom.
+- Larger thumb controls with slide-between-arrows steering, a drift/handbrake button, and color-coded pedals.
+- Auto Go enabled by default for touch play; switch to manual gas at any time. Braking/drifting overrides acceleration.
+- Pause on orientation changes and reliably clear multi-touch input on interruption.
+- Preserve existing vehicles, circuit, physics and local best laps.
+
 ## 0.1.0 — first playable alpha
 
 - Three distinct simulated vehicles: Vantage GT, Rally RS, Summit X.

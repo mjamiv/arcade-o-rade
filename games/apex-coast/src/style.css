@@ -1527,3 +1527,214 @@ body.touch .drive-hints button {
   color: #d5e5c4;
   margin: 18px 0 0;
 }
+
+/* Match Safari's visible viewport, including browser chrome and split view. */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  -webkit-text-size-adjust: 100%;
+}
+#scene,
+.vignette,
+.screen,
+#hud,
+.modal-layer,
+#loading {
+  right: auto;
+  bottom: auto;
+  /* Contain the layers while the visual viewport resize event is pending. */
+  width: min(var(--play-width, 100vw), 100vw);
+  height: min(var(--play-height, 100dvh), 100dvh);
+}
+button,
+a {
+  touch-action: manipulation;
+}
+body.driving #scene,
+body.driving #hud {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.screen {
+  overflow-y: auto;
+}
+.modal-layer {
+  overflow-y: auto;
+  padding: 16px;
+}
+.modal {
+  max-height: 100%;
+  overflow-y: auto;
+}
+dialog {
+  max-height: calc(min(var(--play-height, 100dvh), 100dvh) - 32px);
+}
+.setting select,
+.setting input {
+  font-size: 16px;
+}
+body.touch #hud {
+  padding: max(16px, env(safe-area-inset-top))
+    max(22px, env(safe-area-inset-right)) 16px
+    max(22px, env(safe-area-inset-left));
+}
+body.touch .touch-steer {
+  left: max(22px, env(safe-area-inset-left));
+  gap: 4px;
+}
+body.touch .touch-pedals {
+  right: max(22px, env(safe-area-inset-right));
+  gap: 10px;
+  align-items: end;
+}
+body.touch .touch-steer,
+body.touch .touch-pedals {
+  bottom: max(22px, env(safe-area-inset-bottom));
+}
+body.touch .touch-steer button {
+  width: clamp(64px, 9vw, 104px);
+  height: clamp(80px, 12vh, 112px);
+  border-radius: 24px;
+  font-size: 56px;
+}
+body.touch .touch-pedals button {
+  width: clamp(64px, 8.5vw, 96px);
+  height: clamp(80px, 12vh, 112px);
+  border-radius: 24px;
+  font-size: 16px;
+}
+body.touch .touch-pedals small {
+  font-size: 8px;
+  line-height: 1.4;
+}
+body.touch .touch-drift {
+  background: #3c427deb;
+  border-color: #b4bdff;
+}
+body.touch .touch-brake {
+  background: #7b392fe8;
+  border-color: #ffbca4;
+}
+body.touch .touch-controls .pressed {
+  background: #e7fb86;
+  color: #162424;
+  transform: scale(0.96);
+}
+body.auto-go .touch-gas {
+  display: none;
+}
+#touch-auto {
+  position: absolute;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: calc(
+    max(22px, env(safe-area-inset-bottom)) + clamp(80px, 12vh, 112px) + 12px
+  );
+  min-height: 44px;
+  padding: 12px 18px;
+  font-size: 12px;
+  font-weight: bold;
+}
+#touch-auto[aria-pressed='true'] {
+  color: #e7fb86;
+  border-color: #e7fb86;
+}
+body.touch .map-panel {
+  bottom: 210px;
+  left: 22px;
+  width: 120px;
+}
+body.touch .speedometer {
+  bottom: 158px;
+  right: 22px;
+}
+body.touch #touch-camera,
+body.touch #touch-reset {
+  right: max(22px, env(safe-area-inset-right));
+  min-width: 54px;
+  height: 48px;
+}
+body.touch .hud-top .icon-button {
+  min-width: 48px;
+  height: 48px;
+}
+body.touch .drive-hints {
+  top: 84px;
+  left: 22px;
+  bottom: auto;
+  right: auto;
+}
+body.touch .drive-hints button {
+  position: static;
+  min-height: 44px;
+  font-size: 10px;
+}
+@media (orientation: landscape) and (min-width: 900px) {
+  body.touch .map-panel {
+    bottom: 204px;
+  }
+  body.touch .speedometer {
+    bottom: 158px;
+  }
+  body.touch .garage-copy {
+    margin-top: 24px;
+  }
+  body.touch .garage-copy h1 {
+    font-size: clamp(56px, 9vh, 88px);
+  }
+  body.touch .garage-intro {
+    margin-bottom: 12px;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  body.touch .touch-steer {
+    left: 12px;
+  }
+  body.touch .touch-pedals {
+    right: 12px;
+    gap: 6px;
+  }
+  body.touch:not(.auto-go) .touch-pedals button {
+    width: 58px;
+    font-size: 12px;
+  }
+  body.touch .speedometer {
+    width: 158px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  body.touch .map-panel {
+    display: none;
+  }
+  body.touch .speedometer {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 20px;
+    width: 150px;
+  }
+  body.touch .car-instrument,
+  body.touch .pedals {
+    display: none;
+  }
+  body.touch #touch-camera {
+    top: 80px;
+  }
+  body.touch #touch-reset {
+    top: 136px;
+  }
+  body.touch .touch-pedals button,
+  body.touch .touch-steer button {
+    height: 76px;
+    width: 64px;
+  }
+  #touch-auto {
+    bottom: 110px;
+  }
+}

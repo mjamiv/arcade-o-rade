@@ -7,6 +7,7 @@ export interface SaveData {
   units: 'mph' | 'kmh';
   volume: number;
   touch: boolean;
+  autoAccelerate: boolean;
   bests: Record<string, number>;
 }
 export const SAVE_KEY = 'arcade-o-rade:apex-coast:save:v1';
@@ -19,6 +20,7 @@ export const defaults: SaveData = {
   units: 'mph',
   volume: 45,
   touch: false,
+  autoAccelerate: true,
   bests: {},
 };
 export function parseSave(text: string | null): SaveData {
@@ -36,6 +38,8 @@ export function parseSave(text: string | null): SaveData {
     if (Number.isFinite(v.volume))
       out.volume = Math.max(0, Math.min(100, v.volume));
     if (typeof v.touch === 'boolean') out.touch = v.touch;
+    if (typeof v.autoAccelerate === 'boolean')
+      out.autoAccelerate = v.autoAccelerate;
     if (v.bests && typeof v.bests === 'object')
       for (const [key, value] of Object.entries(v.bests)) {
         if (

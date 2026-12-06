@@ -21,7 +21,12 @@ async function openGame(page: Page) {
     if (!localStorage.getItem(key))
       localStorage.setItem(
         key,
-        JSON.stringify({ version: 1, quality: 'low', volume: 0 }),
+        JSON.stringify({
+          version: 1,
+          quality: 'low',
+          volume: 0,
+          autoAccelerate: false,
+        }),
       );
   });
   await page.goto('games/apex-coast/?debug');
