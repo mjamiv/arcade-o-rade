@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as CANNON from 'cannon-es';
 import { DrivingPhysics } from '../games/apex-coast/src/physics.ts';
+import { jumps } from '../games/apex-coast/src/jump.ts';
+import { PickupState, pickupPads } from '../games/apex-coast/src/pickups.ts';
 import { VEHICLES } from '../games/apex-coast/src/vehicles.ts';
 import { RaceState } from '../games/apex-coast/src/race.ts';
 import { parseSave } from '../games/apex-coast/src/save.ts';
@@ -109,7 +111,21 @@ test('every vehicle can physically complete a valid three-lap race using only st
       );
       race.update(1 / 120, n.progress, n.distance < 8);
     }
-    assert.equal(race.finished, true, spec.id);
+    assert.equal(
+      race.finished,
+      true,
+      JSON.stringify({
+        id: spec.id,
+        lap: race.lap,
+        gate: race.nextCheckpoint,
+        maxDistance,
+        state: nearestTrack(p.body.position.x, p.body.position.z),
+        speed: p.speed,
+        position: p.body.position,
+        up: p.body.quaternion.vmult(new CANNON.Vec3(0, 1, 0)),
+        wheels: p.vehicle.numWheelsOnGround,
+      }),
+    );
     assert.equal(race.times.length, 3);
     assert.ok(race.times.every((t) => Number.isFinite(t) && t > 50));
     assert.ok(maxDistance < 6.5);
@@ -190,26 +206,81 @@ test('the drift pedal ramps in without grabbing at parking speeds and restores r
   assert.ok(p.drift < 0.01);
 });
 
-test('all three cars lift clear of the ramp and return to the road', () => {
-  for (const spec of VEHICLES) {
-    const p = new DrivingPhysics(spec);
-    p.reset(0.026);
-    step(p, 1);
-    const pose = trackPose(0.033);
-    p.body.velocity.set(pose.tangent.x * 18, 0, pose.tangent.z * 18);
-    let air = 0;
-    let landed = false;
-    for (let i = 0; i < 230; i++) {
-      p.update({ ...idle, throttle: 1 }, 1 / 120);
-      if (p.vehicle.numWheelsOnGround === 0 && p.body.position.y > 1) air++;
-      if (air > 15 && p.vehicle.numWheelsOnGround === 4) landed = true;
+test('all cars clear and land from each of the four ramps', () => {
+  for (const jump of jumps) {
+    for (const spec of VEHICLES) {
+      const p = new DrivingPhysics(spec);
+      const approach = jump.length / 2 + 5;
+      // Set a controlled initial line and speed, then let the suspension both
+      // launch and land the car without touching its position again.
+      p.reset(jump.progress - approach / trackLength);
+      p.body.position.x = jump.position.x - jump.tangent.x * approach;
+      p.body.position.z = jump.position.z - jump.tangent.z * approach;
+      p.body.quaternion.setFromEuler(0, jump.yaw, 0);
+      step(p, 1);
+      p.body.velocity.set(jump.tangent.x * 21, 0, jump.tangent.z * 21);
+      let air = 0;
+      let landed = false;
+      for (let i = 0; i < 250; i++) {
+        p.update({ ...idle, throttle: 0.65 }, 1 / 120);
+        if (p.vehicle.numWheelsOnGround === 0 && p.body.position.y > 1) air++;
+        if (air > 15 && p.vehicle.numWheelsOnGround === 4) landed = true;
+      }
+      assert.ok(air > 15 && landed, `${spec.id} @ ${jump.progress}`);
     }
-    assert.ok(air > 15 && landed, spec.id);
   }
 });
 
-test('night and original circuit best times survive together', () => {
-  const bests = { 'vantage-assisted': 99, 'neon-vantage-assisted': 103 };
+test('pickup pads require a forward ground-level pass and cannot be farmed by standing on them', () => {
+  const items = new PickupState();
+  for (const [
+    index,
+    {
+      power,
+      position: { x, z },
+    },
+  ] of pickupPads.entries()) {
+    assert.equal(items.update(0.01, x, 2, z, 20), undefined);
+    assert.equal(items.update(0.01, x, 1, z, -8), undefined);
+    assert.equal(items.update(0.01, x, 1, z, 0), undefined);
+    assert.equal(items.update(0.01, x, 1, z, 8), power);
+    assert.equal(items.available(index), false);
+    assert.equal(items.update(0.01, x, 1, z, 8), undefined);
+    items.update(13, x, 1, z, 0);
+    assert.equal(items.available(index), true);
+  }
+});
+
+test('nitro raises acceleration, grip increases tire bite, and effects expire or reset', () => {
+  const p = new DrivingPhysics(VEHICLES[0]);
+  const normal = new DrivingPhysics(VEHICLES[0]);
+  const throttle = { ...idle, throttle: 1 };
+  step(p, 1);
+  step(normal, 1);
+  p.activatePower('nitro');
+  step(p, 1.25, throttle);
+  step(normal, 1.25, throttle);
+  assert.ok(p.speed > normal.speed * 1.2);
+  step(p, 1.7);
+  assert.equal(p.power, undefined);
+  p.reset(0);
+  step(p, 1);
+  p.activatePower('grip');
+  step(p, 0.1);
+  assert.ok(p.vehicle.wheelInfos[2].frictionSlip > p.spec.grip * 1.2);
+  p.reset(0);
+  assert.equal(p.power, undefined);
+  assert.equal(p.powerTime, 0);
+});
+
+test('original, night, and stunt records survive together', () => {
+  const bests = {
+    'vantage-assisted': 99,
+    'neon-vantage-assisted': 103,
+    'stunt-gt-scortcher-assisted': 95,
+    'stunt-baja-blaster-unassisted': 102,
+    'stunt-twin-mill-assisted': 98,
+  };
   assert.deepEqual(
     parseSave(JSON.stringify({ version: 1, bests })).bests,
     bests,

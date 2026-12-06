@@ -1738,3 +1738,20 @@ body.touch .drive-hints button {
     bottom: 110px;
   }
 }
+
+.power-status {
+  width: max-content;
+  max-width: 100%;
+  margin-top: 0.2rem;
+  color: #7bfaff;
+  text-shadow: 0 0 8px #108fbd;
+  font-size: 0.94rem;
+  letter-spacing: 0.12em;
+}
+.power-status.grip {
+  color: #d1ff78;
+  text-shadow: 0 0 8px #63b31d;
+}
+.power-status:empty {
+  display: none;
+}

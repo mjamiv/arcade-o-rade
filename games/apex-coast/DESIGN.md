@@ -49,3 +49,11 @@ This is a control adaptation, not Mario Kart mechanics: no items, drift-charge b
 ## After Dark
 
 The upgraded circuit keeps the coastal layout and iPad input, but adds an original neon skyline and a physical launch ramp. The ramp and its collision body share dimensions and face geometry. Drift blends in with forward speed and releases quickly. Lap times on this revision are stored separately from the original circuit.
+
+## Stunt garage
+
+The garage now showcases three original, unbranded procedural models: GT Scortcher (low touring GT and rear wing), Baja Blaster (long-travel pickup, rally pods and tread blocks), and Green Twin Mill (low canopy and two exposed longitudinal engine assemblies). This is a real-time art pass using geometry and physically based materials, not scanned assets or licensed replicas. The course keeps the After Dark footprint.
+
+The opening jump is joined by three optional jump lines: the new ramps occupy only one lane, leaving clear asphalt beside them. Wheel raycasts and rendering share the same deck geometry. Airborne pitch/roll damping helps drivers land without changing their direction or teleporting the car. Cyan pads temporarily amplify throttle on the road; lime pads improve tire grip. Both trigger automatically on a forward pass, expire in simulation time, and respawn after 13 seconds. The minimap marks pads and the dashboard identifies the active effect. New handling and pads warrant a separate stunt lap-time category; prior records remain in local storage.
+
+Fixed-step physics stays at 120 Hz. Rendering interpolates between physics poses, throttle eases in but cuts immediately under braking, and the camera smooths its aim. Decorative tree and ridge mesh complexity is lower; contact shadows still avoid a separate scene render pass.

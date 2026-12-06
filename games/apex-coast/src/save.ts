@@ -43,7 +43,9 @@ export function parseSave(text: string | null): SaveData {
     if (v.bests && typeof v.bests === 'object')
       for (const [key, value] of Object.entries(v.bests)) {
         if (
-          /^(neon-)?(vantage|rally|summit)-(assisted|unassisted)$/.test(key) &&
+          /^(?:(?:neon-)?(?:vantage|rally|summit)|stunt-(?:gt-scortcher|twin-mill|baja-blaster))-(?:assisted|unassisted)$/.test(
+            key,
+          ) &&
           typeof value === 'number' &&
           Number.isFinite(value) &&
           value > 10

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Stunt Garage
+
+- Added GT Scortcher, Baja Blaster, and Green Twin Mill with original detailed bodies, distinct equipment, physically based reflections, and a dedicated showroom.
+- Added three optional side ramps and automatically collected Nitro and Grip pads to After Dark. Older best laps are retained independently of Stunt Garage records.
+- Interpolated wheel and chassis rendering between physics ticks, smoothed throttle and camera aim, stabilized ramp landings, and reduced geometry overhead for roadside scenery.
+
 ## iPad touch update — 2026-12-05
 
 - Landscape-safe viewport sizing, including Safari toolbar height changes and safe-area padding.

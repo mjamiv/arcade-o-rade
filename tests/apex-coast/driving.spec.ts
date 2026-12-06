@@ -48,11 +48,11 @@ test('choose a vehicle, drive with physical motion, pause, resume, and recover',
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openGame(page);
-  await page.getByRole('button', { name: 'Select SUMMIT X' }).click();
-  expect((await telemetry(page)).vehicle).toBe('summit');
-  await page.getByRole('button', { name: 'Select RALLY RS' }).click();
-  expect((await telemetry(page)).vehicle).toBe('rally');
-  await page.getByRole('button', { name: 'Select VANTAGE GT' }).click();
+  await page.getByRole('button', { name: 'Select BAJA BLASTER' }).click();
+  expect((await telemetry(page)).vehicle).toBe('baja-blaster');
+  await page.getByRole('button', { name: 'Select GREEN TWIN MILL' }).click();
+  expect((await telemetry(page)).vehicle).toBe('twin-mill');
+  await page.getByRole('button', { name: 'Select GT SCORTCHER' }).click();
   await start(page);
   const origin = (await telemetry(page)).position;
   await page.keyboard.down('KeyW');

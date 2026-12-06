@@ -2,6 +2,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-800.css';
 import './style.css';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VEHICLES, COLORS } from './vehicles.ts';
 import { createCar } from './car-model.ts';
 import type { CarModel } from './car-model.ts';
@@ -21,6 +22,9 @@ import {
   TRACK_WIDTH,
 } from './track.ts';
 import { parseSave, SAVE_KEY } from './save.ts';
+import { PickupState, pickupPads, powers } from './pickups.ts';
+import { createPickupViews } from './pickup-view.ts';
+import { createShowroom } from './garage.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -70,6 +74,28 @@ async function boot() {
     6000,
   );
   const world = createWorld(scene, renderer);
+  const room = new RoomEnvironment();
+  const reflections = new THREE.PMREMGenerator(renderer);
+  const studio = reflections.fromScene(room, 0.055);
+  room.dispose();
+  reflections.dispose();
+  const pickups = new PickupState();
+  const pickupViews = createPickupViews(scene);
+  const circuit = new THREE.Group();
+  circuit.add(...scene.children.slice());
+  scene.add(circuit);
+  const showroom = createShowroom();
+  scene.add(showroom);
+  const coastSky = scene.background;
+  const showroomSky = new THREE.Color(0x121829);
+  const coastFog = scene.fog;
+  function showRoom(active: boolean) {
+    circuit.visible = !active;
+    showroom.visible = active;
+    scene.background = active ? showroomSky : coastSky;
+    scene.fog = active ? null : coastFog;
+  }
+  showRoom(true);
   // A soft contact shadow avoids a second scene pass on tablet GPUs.
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = shadowCanvas.height = 64;
@@ -118,14 +144,24 @@ async function boot() {
     forward = new THREE.Vector3(),
     right = new THREE.Vector3(),
     cameraGoal = new THREE.Vector3(),
-    lookGoal = new THREE.Vector3();
+    lookGoal = new THREE.Vector3(),
+    look = new THREE.Vector3();
+  const makePose = () =>
+    Array.from({ length: 5 }, () => ({
+      position: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion(),
+    }));
+  let previous = makePose();
+  let current = makePose();
+  const vertical = new THREE.Vector3();
+  const fixedStep = 1 / 120;
   const up = new THREE.Vector3(0, 1, 0),
     q = new THREE.Quaternion();
   const map = $<HTMLCanvasElement>('minimap'),
     ctx = map.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function key() {
-    return `neon-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
+    return `stunt-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
   }
   function message(text: string, seconds = 3) {
     $('race-message').textContent = text;
@@ -190,7 +226,7 @@ async function boot() {
     physics.assists = save.assists;
     for (const b of world.barriers)
       physics.addBarrier(b.x, b.z, b.length, b.yaw);
-    car = createCar(spec, COLORS[save.color]);
+    car = createCar(spec, COLORS[save.color], studio.texture);
     scene.add(car.body, ...car.wheels);
     for (let i = 0; i < 120; i++)
       physics.update({ ...emptyInput, brake: 1, allowReverse: false }, 1 / 120);
@@ -208,18 +244,46 @@ async function boot() {
         el.classList.toggle('active', i === index);
         el.setAttribute('aria-pressed', String(i === index));
       });
-    syncCar();
+    snapCar();
     updateCamera(1, true);
     persist();
   }
-  function syncCar() {
-    car.body.position.copy(physics.body.position);
-    car.body.quaternion.copy(physics.body.quaternion);
-    contactShadow.position.set(
-      physics.body.position.x,
-      0.038,
-      physics.body.position.z,
-    );
+  function capturePose() {
+    const old = previous;
+    previous = current;
+    current = old;
+    current[0].position.copy(physics.body.position);
+    current[0].quaternion.copy(physics.body.quaternion);
+    for (let i = 0; i < 4; i++) {
+      physics.vehicle.updateWheelTransform(i);
+      const transform = physics.vehicle.wheelInfos[i].worldTransform;
+      current[i + 1].position.copy(transform.position);
+      current[i + 1].quaternion.copy(transform.quaternion);
+    }
+  }
+  function snapCar() {
+    capturePose();
+    for (let i = 0; i < current.length; i++) {
+      previous[i].position.copy(current[i].position);
+      previous[i].quaternion.copy(current[i].quaternion);
+    }
+    syncCar(1);
+  }
+  function syncCar(alpha: number) {
+    for (let i = 0; i < current.length; i++) {
+      const target = i === 0 ? car.body : car.wheels[i - 1];
+      target.position.lerpVectors(
+        previous[i].position,
+        current[i].position,
+        alpha,
+      );
+      target.quaternion.slerpQuaternions(
+        previous[i].quaternion,
+        current[i].quaternion,
+        alpha,
+      );
+    }
+    contactShadow.position.set(car.body.position.x, 0.038, car.body.position.z);
     contactShadow.rotation.y = shadowYaw.setFromQuaternion(
       car.body.quaternion,
       'YXZ',
@@ -227,31 +291,25 @@ async function boot() {
     contactShadow.visible = physics.onRoad;
     contactShadow.material.opacity = Math.min(
       0.8,
-      0.65 / Math.max(0.75, physics.body.position.y),
+      0.72 / Math.max(0.8, physics.body.position.y),
     );
-    for (let i = 0; i < 4; i++) {
-      physics.vehicle.updateWheelTransform(i);
-      const transform = physics.vehicle.wheelInfos[i].worldTransform;
-      car.wheels[i].position.copy(transform.position);
-      car.wheels[i].quaternion.copy(transform.quaternion);
-    }
     car.brakeLights.emissiveIntensity = lastBrake > 0.1 ? 3 : 0.45;
   }
   function updateCamera(dt: number, snap = false) {
-    position.copy(physics.body.position);
-    q.copy(physics.body.quaternion);
+    position.copy(car.body.position);
+    q.copy(car.body.quaternion);
     forward.set(0, 0, -1).applyQuaternion(q);
     forward.y = 0;
     forward.normalize();
     right.set(-forward.z, 0, forward.x);
     if (phase === 'garage') {
       const angle = reduced ? 0.65 : 0.65 + Math.sin(garageTime * 0.1) * 0.12;
-      const distance = innerWidth < 760 ? 10.2 : 10.5;
+      const distance = innerWidth < 760 ? 9.1 : 8.4;
       cameraGoal
         .copy(position)
         .addScaledVector(forward, Math.cos(angle) * distance)
         .addScaledVector(right, Math.sin(angle) * distance);
-      cameraGoal.y = position.y + (innerWidth < 760 ? 2.4 : 2.1);
+      cameraGoal.y = position.y + (innerWidth < 760 ? 2.5 : 2.45);
       const dir = position.clone().sub(cameraGoal).normalize();
       const screenRight = new THREE.Vector3().crossVectors(dir, up).normalize();
       lookGoal
@@ -289,7 +347,9 @@ async function boot() {
         cameraGoal,
         1 - Math.exp(-dt * (phase === 'garage' ? 3 : 6)),
       );
-    camera.lookAt(lookGoal);
+    if (snap || cameraMode === 1) look.copy(lookGoal);
+    else look.lerp(lookGoal, 1 - Math.exp(-dt * 8));
+    camera.lookAt(look);
     camera.updateProjectionMatrix();
     world.light.position.copy(position).addScaledVector(world.sun, 180);
     world.light.target.position.copy(position);
@@ -323,6 +383,12 @@ async function boot() {
     ctx.fillRect(gx - 3, gy - 3, 6, 6);
     const [x, y] = draw(physics.body.position.x, physics.body.position.z);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(car.body.quaternion);
+    pickupPads.forEach(({ position: pad, power }, i) => {
+      if (!pickups.available(i)) return;
+      const [x, y] = draw(pad.x, pad.z);
+      ctx.fillStyle = `#${powers[power].color.toString(16).padStart(6, '0')}`;
+      ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    });
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(f.x, -f.z));
@@ -353,6 +419,12 @@ async function boot() {
     $('lap-time').textContent = formatTime(race.lapTime);
     $('lap-time').style.color = race.valid ? '' : '#f1a177';
     $('best-time').textContent = formatTime(save.bests[key()] ?? Infinity);
+    const powerLabel = physics.power
+      ? `${powers[physics.power].label} · ${physics.powerTime.toFixed(1)}s`
+      : '';
+    if ($('power-status').textContent !== powerLabel)
+      $('power-status').textContent = powerLabel;
+    $('power-status').classList.toggle('grip', physics.power === 'grip');
     $('assist-status').textContent = save.assists ? 'ASSISTS ON' : 'UNASSISTED';
     $('throttle-fill').style.width = `${lastInput.throttle * 100}%`;
     $('brake-fill').style.width = `${lastInput.brake * 100}%`;
@@ -369,7 +441,9 @@ async function boot() {
     controls.clear();
     sound.start();
     phase = 'driving';
+    showRoom(false);
     physics.reset(0.003);
+    pickups.reset();
     physics.assists = save.assists;
     race = new RaceState(mode);
     race.previousProgress = 0.003;
@@ -391,7 +465,7 @@ async function boot() {
         : 'Three laps. Brake early, steer smoothly.',
       5,
     );
-    syncCar();
+    snapCar();
     updateCamera(1, true);
     updateHUD();
   }
@@ -420,6 +494,7 @@ async function boot() {
   }
   function garage() {
     phase = 'garage';
+    showRoom(true);
     sound.update(physics.rpm, 0, 0, false);
     controls.clear();
     settings.close();
@@ -433,7 +508,7 @@ async function boot() {
     physics.reset(0);
     for (let i = 0; i < 120; i++)
       physics.update({ ...emptyInput, brake: 1, allowReverse: false }, 1 / 120);
-    syncCar();
+    snapCar();
     updateCamera(1, true);
     $('start').focus();
   }
@@ -445,7 +520,7 @@ async function boot() {
     race.resetLap(recoveryProgress);
     autoRecoverTime = 0;
     message('Back on track. This lap will not count for a record.', 5);
-    syncCar();
+    snapCar();
     updateCamera(1, true);
   }
   function finish() {
@@ -526,10 +601,10 @@ async function boot() {
     const card = document.createElement('button');
     card.className = 'vehicle-card';
     card.setAttribute('aria-label', `Select ${v.name}`);
-    card.innerHTML = `<span class="vehicle-number">0${i + 1} / ${['SPORT', 'RALLY', 'UTILITY'][i]}</span><span class="drivetrain">${v.drive}</span><h3>${v.name}</h3><p>${v.subtitle}</p><div class="vehicle-stats"><div>${v.power}<small>HP</small></div><div>${v.mass.toLocaleString()}<small>KG</small></div><div>${v.torque}<small>NM</small></div></div>`;
+    card.innerHTML = `<span class="vehicle-number">0${i + 1} / ${['GT', 'TWIN V8', 'OFF-ROAD'][i]}</span><span class="drivetrain">${v.drive}</span><h3>${v.name}</h3><p>${v.subtitle}</p><div class="vehicle-stats"><div>${v.power}<small>HP</small></div><div>${v.mass.toLocaleString()}<small>KG</small></div><div>${v.torque}<small>NM</small></div></div>`;
     card.title = v.description;
     card.addEventListener('click', () => {
-      save.color = [0, 3, 1][i];
+      save.color = COLORS.indexOf(v.color);
       setCar(i);
       refreshPaint();
     });
@@ -538,7 +613,7 @@ async function boot() {
   const paintNames = [
     'Sunset orange',
     'Glacier white',
-    'Forest green',
+    'Acid green',
     'Atlantic blue',
     'Crimson red',
   ];
@@ -721,11 +796,29 @@ async function boot() {
       } else lastInput = input;
       accumulator += dt;
       let steps = 0;
-      while (accumulator >= 1 / 120 && steps < 12) {
-        physics.update(lastInput, 1 / 120);
-        accumulator -= 1 / 120;
+      while (accumulator >= fixedStep && steps < 12) {
+        physics.update(lastInput, fixedStep);
+        capturePose();
+        accumulator -= fixedStep;
         steps++;
         if (countdown <= 0) {
+          const { x, y, z } = physics.body.position;
+          const collected = pickups.update(
+            fixedStep,
+            x,
+            y,
+            z,
+            physics.signedSpeed,
+          );
+          if (collected) {
+            physics.activatePower(collected);
+            message(
+              collected === 'nitro'
+                ? 'NITRO · extra pull on throttle'
+                : 'GRIP · more tire bite',
+              2,
+            );
+          }
           trackInfo = nearestTrack(
             physics.body.position.x,
             physics.body.position.z,
@@ -761,11 +854,10 @@ async function boot() {
       }
       if (accumulator > 0.1) accumulator = 0;
       lastBrake = lastInput.brake;
-      syncCar();
+      syncCar(Math.min(1, accumulator / fixedStep));
       updateCamera(dt);
       const upsideDown =
-        new THREE.Vector3(0, 1, 0).applyQuaternion(car.body.quaternion).y <
-        0.25;
+        vertical.set(0, 1, 0).applyQuaternion(car.body.quaternion).y < 0.25;
       autoRecoverTime =
         upsideDown || trackInfo.distance > 90 ? autoRecoverTime + dt : 0;
       if (autoRecoverTime > 3) recover();
@@ -797,6 +889,13 @@ async function boot() {
       physics.slip,
       phase === 'driving',
     );
+    pickupViews.forEach(({ group, token }, i) => {
+      group.visible = pickups.available(i);
+      if (!reduced && phase !== 'paused') {
+        token.rotation.y = garageTime * 2.1;
+        token.position.y = 0.94 + Math.sin(garageTime * 3.8 + i) * 0.13;
+      }
+    });
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -828,6 +927,8 @@ async function boot() {
         steering: physics.steering,
         onRoad: physics.onRoad,
         slip: physics.slip,
+        power: physics.power,
+        powerTime: physics.powerTime,
         wheelContacts: physics.vehicle.numWheelsOnGround,
         fps,
         drawCalls: renderer.info.render.calls,

@@ -83,12 +83,18 @@ function profile(sections: number[][]) {
   geo.computeVertexNormals();
   return geo;
 }
-export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
+export function createCar(
+  spec: VehicleSpec,
+  color: number,
+  studio: THREE.Texture,
+): CarModel {
   const body = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({
     color,
-    metalness: 0.65,
-    roughness: 0.25,
+    metalness: 0.43,
+    roughness: 0.22,
+    envMap: studio,
+    envMapIntensity: 0.93,
     clearcoat: 1,
     clearcoatRoughness: 0.16,
   });
@@ -97,8 +103,10 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
     chrome = mat(0xa3abb0, 0.85, 0.22),
     glass = new THREE.MeshPhysicalMaterial({
       color: 0x152834,
-      metalness: 0.5,
-      roughness: 0.14,
+      metalness: 0.66,
+      roughness: 0.17,
+      envMap: studio,
+      envMapIntensity: 0.66,
       clearcoat: 1,
     });
   const lights = new THREE.MeshStandardMaterial({
@@ -111,142 +119,337 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
     emissive: 0xff1509,
     emissiveIntensity: 0.45,
   });
-  const w = spec.width / 2,
-    l = spec.length / 2,
-    truck = spec.kind === 'truck',
-    rally = spec.kind === 'rally';
-  mesh(
-    profile([
-      [-l, 0.83 * w, 0.02, 0.25],
-      [-l + 0.28, 0.97 * w, -0.08, 0.39],
-      [-spec.wheelbase / 2, w, -0.1, 0.49],
-      [0, w, -0.1, 0.48],
-      [spec.wheelbase / 2, w, -0.1, 0.47],
-      [l - 0.16, 0.96 * w, -0.04, 0.38],
-      [l, 0.88 * w, 0.02, 0.3],
-    ]),
-    paint,
-    body,
-  );
-  box(body, black, [spec.width * 0.94, 0.12, spec.length * 0.95], [0, -0.1, 0]);
-  const roofHeight = truck ? 1.2 : rally ? 1.06 : 0.87;
-  const cabinBack = truck ? 0.45 : rally ? 1.4 : 1.02;
-  const cabinFront = truck ? -0.8 : rally ? -0.85 : -0.72;
-  mesh(
-    profile([
-      [cabinFront - 0.33, w * 0.81, 0.4, 0.43],
-      [cabinFront + 0.13, w * 0.68, 0.44, roofHeight - 0.06],
-      [cabinBack - 0.35, w * 0.67, 0.45, roofHeight],
-      [cabinBack + 0.33, w * 0.82, 0.43, 0.47],
-    ]),
-    glass,
-    body,
-  );
-  box(
-    body,
-    paint,
-    [w * 1.32, 0.065, cabinBack - cabinFront - 0.35],
-    [0, roofHeight - 0.015, (cabinFront + cabinBack) / 2 - 0.05],
-  );
-  // Door seams, body shoulders, mirrors and handles.
-  for (const sign of [-1, 1]) {
-    box(
-      body,
-      paint,
-      [0.055, 0.055, cabinBack - cabinFront + 1.1],
-      [sign * w * 0.87, 0.43, (cabinBack + cabinFront) / 2],
+  chrome.envMap = studio;
+  chrome.envMapIntensity = 0.8;
+  const w = spec.width / 2;
+  const l = spec.length / 2;
+  const axle = spec.wheelbase / 2;
+  const baja = spec.kind === 'truck';
+  const twin = spec.kind === 'rally';
+  const accent = mat(baja ? 0xffb344 : twin ? 0xc1e67a : 0xf9ece0, 0.27, 0.32);
+  const lampHousing = mat(0x141923, 0.33, 0.32);
+  const machined = mat(0x4e525c, 0.48, 0.36);
+  machined.envMap = studio;
+
+  const shell = (sections: number[][], material = paint as THREE.Material) =>
+    mesh(profile(sections), material, body);
+  // Intersect the rocker with a wheel-arch contour rather than drawing tires
+  // through the body. The contour closes the fender in section at each axle.
+  const arch = spec.radius + 0.09;
+  const archSections = (center: number, crown: number) =>
+    [-1, -0.84, -0.58, 0, 0.58, 0.84, 1].map((f) => [
+      center + arch * f,
+      w * (1.025 - 0.045 * Math.abs(f)),
+      (baja ? 0.05 : -0.11) + Math.sqrt(1 - f * f) * (baja ? 0.35 : 0.34),
+      crown - 0.09 * f * f,
+    ]);
+
+  if (baja) {
+    shell([
+      [-l, 0.81 * w, 0.1, 0.52],
+      ...archSections(-axle, 0.67),
+      [0, 0.89 * w, 0.01, 0.59],
+      ...archSections(axle, 0.63),
+      [l, 0.85 * w, 0.09, 0.48],
+    ]);
+    shell(
+      [
+        [-1.32, w * 0.69, 0.59, 0.61],
+        [-0.66, w * 0.67, 0.62, 1.28],
+        [0.34, w * 0.66, 0.6, 1.28],
+        [0.58, w * 0.74, 0.58, 0.72],
+      ],
+      glass,
     );
-    box(body, black, [0.02, 0.015, 1.58], [sign * w * 1.003, 0.21, 0.1], 0.004);
-    box(
-      body,
-      chrome,
-      [0.035, 0.03, 0.17],
-      [sign * w * 1.01, 0.37, 0.35],
-      0.009,
-    );
-    box(
-      body,
-      paint,
-      [0.2, 0.11, 0.24],
-      [sign * (w + 0.06), 0.59, cabinFront + 0.24],
-    );
-    box(
-      body,
-      black,
-      [0.02, 0.08, 0.18],
-      [sign * (w + 0.17), 0.6, cabinFront + 0.24],
-    );
-    const pillar = box(
-      body,
-      paint,
-      [0.05, roofHeight - 0.4, 0.045],
-      [sign * w * 0.72, (roofHeight + 0.43) / 2, cabinBack - 0.33],
-    );
-    pillar.rotation.x = 0.05;
-    box(
-      body,
-      black,
-      [0.035, 0.095, 0.48],
-      [sign * w * 1.006, 0.2, -spec.wheelbase / 2 + 0.45],
-    );
-    box(
-      body,
-      lights,
-      [w * 0.64, 0.065, 0.08],
-      [sign * w * 0.61, 0.28, -l - 0.006],
-    );
-    box(
-      body,
-      brakeLights,
-      [w * 0.65, 0.07, 0.06],
-      [sign * w * 0.6, 0.27, l + 0.015],
-    );
-    const exhaust = mesh(
-      new THREE.CylinderGeometry(0.07, 0.075, 0.16, 12),
-      chrome,
-      body,
-      sign * w * 0.72,
-      -0.03,
-      l + 0.05,
-    );
-    exhaust.rotation.x = Math.PI / 2;
-  }
-  box(body, black, [w * 0.78, 0.17, 0.07], [0, 0.12, -l - 0.015]);
-  for (let i = -3; i <= 3; i++)
-    box(body, chrome, [0.015, 0.13, 0.008], [i * 0.1, 0.13, -l - 0.057], 0.002);
-  box(body, black, [spec.width * 0.87, 0.05, 0.22], [0, -0.01, -l + 0.03]);
-  box(body, black, [0.54, 0.14, 0.04], [0, 0.13, l + 0.034]);
-  // Hood pressings, subtle racing stripes, vents, and roof antenna.
-  for (const sign of [-1, 1])
-    box(body, paint, [0.025, 0.035, 0.76], [sign * 0.42, 0.46, -l + 0.85]);
-  if (!truck) {
-    for (const sign of [-1, 1]) {
-      box(body, black, [0.24, 0.018, 0.35], [sign * 0.43, 0.493, -0.99]);
-      box(body, black, [0.035, 0.29, 0.07], [sign * 0.6, 0.54, l - 0.23]);
+    box(body, paint, [w * 1.31, 0.09, 1.07], [0, 1.26, -0.12]);
+    box(body, black, [1.45, 0.04, 1.52], [0, 0.61, 1.42]);
+    box(body, machined, [1.52, 0.19, 0.16], [0, 0.13, -l - 0.03]);
+    box(body, machined, [1.52, 0.16, 0.16], [0, 0.16, l + 0.03]);
+    for (const x of [-0.66, 0.66]) {
+      const tube = mesh(
+        new THREE.CylinderGeometry(0.043, 0.043, 1.26, 10),
+        machined,
+        body,
+        x,
+        0.95,
+        0.86,
+      );
+      tube.rotation.x = 0.97;
     }
-    box(body, paint, [spec.width * 0.97, 0.065, 0.3], [0, 0.72, l - 0.21]);
-    if (rally) {
-      box(body, black, [0.45, 0.11, 0.3], [0, 0.53, -1.2]);
-      box(body, black, [0.025, 0.22, 0.025], [0, roofHeight + 0.1, 0.9], 0.005);
+    box(body, machined, [1.56, 0.08, 0.13], [0, 1.36, -0.43]);
+    for (const x of [-0.61, -0.31, 0, 0.31, 0.61]) {
+      const pod = mesh(
+        new THREE.CylinderGeometry(0.092, 0.092, 0.12, 16),
+        lampHousing,
+        body,
+        x,
+        1.45,
+        -0.43,
+      );
+      pod.rotation.x = Math.PI / 2;
+      const lens = mesh(
+        new THREE.CylinderGeometry(0.073, 0.073, 0.009, 16),
+        lights,
+        body,
+        x,
+        1.45,
+        -0.494,
+      );
+      lens.rotation.x = Math.PI / 2;
     }
   } else {
-    box(body, black, [spec.width * 0.81, 0.045, 1.48], [0, 0.44, 1.3]);
-    for (const sign of [-1, 1])
-      box(body, paint, [0.16, 0.2, 1.6], [sign * w * 0.85, 0.55, 1.25]);
-    box(body, paint, [spec.width * 0.92, 0.24, 0.11], [0, 0.51, l - 0.08]);
-    box(body, black, [spec.width * 1.06, 0.17, 0.18], [0, -0.01, l]);
-    for (const sign of [-1, 1])
-      box(body, chrome, [0.13, 0.1, 2.28], [sign * (w + 0.1), -0.14, -0.1]);
+    shell([
+      [-l, w * (twin ? 0.68 : 0.88), 0.0, twin ? 0.23 : 0.28],
+      [-l + 0.25, 0.93 * w, -0.03, twin ? 0.36 : 0.4],
+      ...archSections(-axle, twin ? 0.5 : 0.53),
+      [-0.28, 0.9 * w, -0.1, twin ? 0.46 : 0.5],
+      [0.38, 0.91 * w, -0.1, twin ? 0.47 : 0.49],
+      ...archSections(axle, twin ? 0.6 : 0.53),
+      [l - 0.19, 0.94 * w, -0.02, twin ? 0.49 : 0.41],
+      [l, 0.86 * w, 0.03, twin ? 0.43 : 0.34],
+    ]);
+    const roof = twin ? 0.82 : 0.96;
+    const base = twin ? 0.48 : 0.5;
+    shell(
+      [
+        [twin ? -0.19 : -0.97, w * 0.79, base - 0.02, base + 0.01],
+        [twin ? 0.24 : -0.4, w * 0.61, base, roof - 0.04],
+        [twin ? 0.65 : 0.35, w * 0.61, base, roof],
+        [twin ? 1.19 : 1.32, w * 0.78, base - 0.02, base + 0.01],
+      ],
+      glass,
+    );
+    shell([
+      [twin ? 0.22 : -0.41, w * 0.56, roof - 0.075, roof - 0.028],
+      [twin ? 0.42 : -0.17, w * 0.61, roof - 0.045, roof + 0.018],
+      [twin ? 0.68 : 0.39, w * 0.6, roof - 0.04, roof + 0.005],
+      [twin ? 0.76 : 0.59, w * 0.57, roof - 0.09, roof - 0.07],
+    ]);
+    if (twin) {
+      // Two separate longitudinal V8s: ribbed valve covers, polished intake
+      // stacks and four headers per side all have physical silhouette.
+      for (const engineX of [-0.36, 0.36]) {
+        box(body, black, [0.47, 0.12, 1.0], [engineX, 0.47, -0.81]);
+        box(body, machined, [0.38, 0.17, 0.82], [engineX, 0.59, -0.82]);
+        box(body, chrome, [0.3, 0.12, 0.5], [engineX, 0.74, -0.82]);
+        for (const bank of [-1, 1]) {
+          box(
+            body,
+            chrome,
+            [0.105, 0.115, 0.69],
+            [engineX + bank * 0.153, 0.68, -0.83],
+          ).rotation.z = bank * -0.34;
+          for (let j = 0; j < 4; j++) {
+            const z = -1.09 + j * 0.17;
+            box(
+              body,
+              black,
+              [0.03, 0.02, 0.02],
+              [engineX + bank * 0.15, 0.734, z],
+              0.004,
+            );
+            const pipe = mesh(
+              new THREE.CylinderGeometry(0.027, 0.027, 0.26, 10),
+              chrome,
+              body,
+              engineX + bank * 0.2,
+              0.55,
+              z,
+            );
+            pipe.rotation.z = bank * 0.95;
+          }
+        }
+        for (const z of [-0.97, -0.69]) {
+          mesh(
+            new THREE.CylinderGeometry(0.087, 0.06, 0.1, 18),
+            chrome,
+            body,
+            engineX,
+            0.84,
+            z,
+          );
+          mesh(
+            new THREE.CylinderGeometry(0.061, 0.061, 0.01, 18),
+            black,
+            body,
+            engineX,
+            0.892,
+            z,
+          );
+        }
+      }
+      box(body, accent, [1.27, 0.03, 0.25], [0, 0.475, l - 0.28]);
+    } else {
+      for (const side of [-1, 1]) {
+        box(body, black, [0.095, 0.34, 0.11], [side * w * 0.69, 0.6, l - 0.3]);
+        const endplate = box(
+          body,
+          black,
+          [0.054, 0.18, 0.35],
+          [side * w * 0.99, 0.77, l - 0.25],
+        );
+        endplate.rotation.x = 0.18;
+        const stripe = box(
+          body,
+          accent,
+          [0.079, 0.021, 0.78],
+          [side * 0.085, 0.402, -l + 0.59],
+        );
+        stripe.rotation.x = -0.16;
+      }
+      box(body, paint, [2 * w, 0.067, 0.33], [0, 0.79, l - 0.27]).rotation.x =
+        -0.13;
+      box(body, black, [w * 1.8, 0.055, 0.26], [0, -0.015, -l + 0.03]);
+    }
   }
+
+  const lightWidth = w * (baja ? 0.46 : twin ? 0.23 : 0.61);
+  for (const sign of [-1, 1]) {
+    const lampX = sign * w * (twin ? 0.55 : 0.61);
+    const lampY = baja ? 0.42 : twin ? 0.184 : 0.227;
+    const log = box(
+      body,
+      lampHousing,
+      [lightWidth + 0.08, 0.13, 0.1],
+      [lampX, lampY, -l - 0.006],
+    );
+    const led = box(
+      body,
+      lights,
+      [lightWidth, baja || twin ? 0.078 : 0.027, 0.037],
+      [lampX, lampY, -l - 0.064],
+      0.013,
+    );
+    log.rotation.z = led.rotation.z = baja ? 0 : sign * 0.1;
+    if (!baja && !twin)
+      box(
+        body,
+        lights,
+        [0.025, 0.06, 0.034],
+        [lampX + sign * 0.16, lampY + 0.026, -l - 0.064],
+        0.006,
+      );
+    box(
+      body,
+      lampHousing,
+      [w * 0.7, 0.11, 0.07],
+      [sign * w * 0.56, baja ? 0.38 : 0.28, l + 0.012],
+    );
+    for (const dy of [-0.023, 0.023])
+      box(
+        body,
+        brakeLights,
+        [w * 0.61, 0.018, 0.028],
+        [sign * w * 0.56, (baja ? 0.38 : 0.28) + dy, l + 0.055],
+        0.007,
+      );
+    const mirrorZ = baja ? -0.66 : twin ? 0.27 : -0.46;
+    const mirrorY = baja ? 0.89 : twin ? 0.68 : 0.7;
+    box(
+      body,
+      machined,
+      [0.3, 0.04, 0.076],
+      [sign * w * 0.83, mirrorY - 0.037, mirrorZ],
+    );
+    box(body, paint, [0.22, 0.112, 0.15], [sign * w * 0.99, mirrorY, mirrorZ]);
+    box(
+      body,
+      chrome,
+      [0.15, 0.061, 0.016],
+      [sign * w * 0.99, mirrorY, mirrorZ + 0.078],
+    );
+    const sill = box(
+      body,
+      baja ? machined : accent,
+      [0.09, 0.06, spec.wheelbase - arch * 2 - 0.06],
+      [sign * w * 0.94, baja ? 0.065 : -0.057, 0],
+    );
+    sill.rotation.y = sign * 0.007;
+    box(
+      body,
+      black,
+      [0.024, 0.036, 0.16],
+      [sign * w * 0.916, 0.391, 0.29],
+      0.01,
+    );
+    if (!baja) {
+      for (const offset of [-0.05, 0.05]) {
+        const exhaust = mesh(
+          new THREE.CylinderGeometry(0.043, 0.044, 0.16, 16),
+          chrome,
+          body,
+          sign * w * 0.59 + offset,
+          0.07,
+          l + 0.027,
+        );
+        exhaust.rotation.x = Math.PI / 2;
+        mesh(
+          new THREE.CircleGeometry(0.033, 16),
+          black,
+          body,
+          exhaust.position.x,
+          0.07,
+          l + 0.109,
+        );
+      }
+    }
+  }
+  box(
+    body,
+    black,
+    [w * 0.73, 0.15, 0.08],
+    [0, baja ? 0.39 : 0.115, -l - 0.023],
+  );
+  for (let k = 0; k < 3; k++) {
+    box(
+      body,
+      machined,
+      [w * 0.62, 0.012, 0.018],
+      [0, (baja ? 0.39 : 0.113) + (k - 1) * 0.033, -l - 0.067],
+      0.004,
+    );
+  }
+  box(body, black, [w * 1.46, 0.107, 0.08], [0, 0.068, l + 0.019]);
+  box(body, machined, [0.32, 0.086, 0.019], [0, 0.19, l + 0.021]);
   const wheels: THREE.Group[] = [];
   for (let i = 0; i < 4; i++) {
     const wheel = new THREE.Group();
     const tire = mesh(
-      new THREE.CylinderGeometry(spec.radius, spec.radius, 0.27, 32),
+      new THREE.LatheGeometry(
+        [
+          new THREE.Vector2(0, -0.127),
+          new THREE.Vector2(spec.radius * 0.85, -0.127),
+          new THREE.Vector2(spec.radius * 0.96, -0.118),
+          new THREE.Vector2(spec.radius, -0.081),
+          new THREE.Vector2(spec.radius, 0.081),
+          new THREE.Vector2(spec.radius * 0.96, 0.118),
+          new THREE.Vector2(spec.radius * 0.85, 0.127),
+          new THREE.Vector2(0, 0.127),
+        ],
+        36,
+      ),
       rubber,
       wheel,
     );
     tire.rotation.z = Math.PI / 2;
+    if (baja) {
+      for (let j = 0; j < 20; j++) {
+        const a = (j * Math.PI * 2) / 20;
+        for (const sign of [-1, 1]) {
+          const b = a + sign * 0.06;
+          const lug = mesh(
+            new THREE.BoxGeometry(0.105, 0.027, 0.078),
+            rubber,
+            wheel,
+            sign * 0.071,
+            Math.cos(b) * spec.radius,
+            Math.sin(b) * spec.radius,
+          );
+          lug.rotation.x = b;
+          lug.rotateY(sign * 0.32);
+        }
+      }
+    }
     for (const side of [-1, 1]) {
       const rim = mesh(
         new THREE.CylinderGeometry(
@@ -257,7 +460,7 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
         ),
         chrome,
         wheel,
-        side * 0.14,
+        side * 0.127,
       );
       rim.rotation.z = Math.PI / 2;
       const disc = mesh(
@@ -269,7 +472,7 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
         ),
         black,
         wheel,
-        side * 0.156,
+        side * 0.137,
       );
       disc.rotation.z = Math.PI / 2;
       for (let j = 0; j < 7; j++) {
@@ -279,7 +482,7 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
           chrome,
           [0.027, spec.radius * 0.55, 0.038],
           [
-            side * 0.174,
+            side * 0.15,
             Math.cos(a) * spec.radius * 0.34,
             Math.sin(a) * spec.radius * 0.34,
           ],
@@ -291,14 +494,14 @@ export function createCar(spec: VehicleSpec, color = spec.color): CarModel {
         new THREE.CylinderGeometry(0.066, 0.066, 0.036, 12),
         chrome,
         wheel,
-        side * 0.175,
+        side * 0.15,
       );
       hub.rotation.z = Math.PI / 2;
       const ring = mesh(
         new THREE.TorusGeometry(spec.radius * 0.83, 0.012, 4, 32),
         rubber,
         wheel,
-        side * 0.14,
+        side * 0.128,
       );
       ring.rotation.y = Math.PI / 2;
     }
