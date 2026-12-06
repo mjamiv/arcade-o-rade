@@ -49,13 +49,16 @@ test('iPad auto-go, sliding steering, drift, brake priority and safe rotation', 
   page,
   context,
 }) => {
-  test.setTimeout(120000);
+  // Software-rendered WebGL on GitHub runners advances fewer frames per second.
+  test.setTimeout(process.env.CI ? 240000 : 120000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await inFrame(page, '#start');
   await page.locator('#start').tap();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 45000 });
-  await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(2);
+  await expect
+    .poll(async () => (await state(page)).speed, { timeout: 20000 })
+    .toBeGreaterThan(2);
   for (const selector of [
     '.touch-steer',
     '.touch-pedals',
