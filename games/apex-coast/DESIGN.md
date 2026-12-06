@@ -45,3 +45,7 @@ AI opponents, multiplayer, licensed vehicle brands, damage/deformation, tuning s
 Mike requested stable iPad landscape framing and child-friendly, kart-inspired controls after an accidental zoom displaced the game. Touch play now defaults to Auto Go (toggleable and persisted), with large left/right steering arrows that support sliding the same thumb between directions, a brake/reverse pedal, and a drift/handbrake pedal. Manual gas remains available. Brake and handbrake take priority over throttle. Auto Go never applies to keyboard-only or connected-gamepad play, menus, countdowns, or paused simulation.
 
 This is a control adaptation, not Mario Kart mechanics: no items, drift-charge boost, auto-steering, opponents, or licensed assets. Existing physics, circuit, assist categories and best times are unchanged; no record migration is needed. Rotation pauses driving and clears held touches. Safari visual viewport changes resize the game and UI together, gameplay suppresses touch zoom/pan gestures, and menus retain zoom and scrolling. Fullscreen is not required.
+
+## After Dark
+
+The upgraded circuit keeps the coastal layout and iPad input, but adds an original neon skyline and a physical launch ramp. The ramp and its collision body share dimensions and face geometry. Drift blends in with forward speed and releases quickly. Lap times on this revision are stored separately from the original circuit.

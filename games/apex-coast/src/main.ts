@@ -60,8 +60,6 @@ async function boot() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.92;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   $('scene').append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
   const scene = new THREE.Scene();
@@ -72,6 +70,25 @@ async function boot() {
     6000,
   );
   const world = createWorld(scene, renderer);
+  // A soft contact shadow avoids a second scene pass on tablet GPUs.
+  const shadowCanvas = document.createElement('canvas');
+  shadowCanvas.width = shadowCanvas.height = 64;
+  const shadowInk = shadowCanvas.getContext('2d')!;
+  const shadowGradient = shadowInk.createRadialGradient(32, 32, 6, 32, 32, 32);
+  shadowGradient.addColorStop(0, 'rgba(4, 5, 18, 0.85)');
+  shadowGradient.addColorStop(1, 'rgba(4, 5, 18, 0)');
+  shadowInk.fillStyle = shadowGradient;
+  shadowInk.fillRect(0, 0, 64, 64);
+  const shadowYaw = new THREE.Euler();
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.7, 6.1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(shadowCanvas),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  scene.add(contactShadow);
   const controls = new Controls();
   const sound = new EngineAudio();
   sound.volume = save.volume / 100;
@@ -108,7 +125,7 @@ async function boot() {
     ctx = map.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function key() {
-    return `${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
+    return `neon-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
   }
   function message(text: string, seconds = 3) {
     $('race-message').textContent = text;
@@ -123,13 +140,6 @@ async function boot() {
         quality === 'high' ? 1.5 : quality === 'low' ? 0.8 : mobile ? 1 : 1.25,
       ) * adaptiveScale,
     );
-    world.light.shadow.mapSize.set(
-      quality === 'high' ? 2048 : 1024,
-      quality === 'high' ? 2048 : 1024,
-    );
-    world.light.shadow.map?.dispose();
-    world.light.shadow.map = null;
-    renderer.shadowMap.enabled = quality !== 'low';
     resizeViewport();
   }
   function resizeViewport() {
@@ -205,6 +215,20 @@ async function boot() {
   function syncCar() {
     car.body.position.copy(physics.body.position);
     car.body.quaternion.copy(physics.body.quaternion);
+    contactShadow.position.set(
+      physics.body.position.x,
+      0.038,
+      physics.body.position.z,
+    );
+    contactShadow.rotation.y = shadowYaw.setFromQuaternion(
+      car.body.quaternion,
+      'YXZ',
+    ).y;
+    contactShadow.visible = physics.onRoad;
+    contactShadow.material.opacity = Math.min(
+      0.8,
+      0.65 / Math.max(0.75, physics.body.position.y),
+    );
     for (let i = 0; i < 4; i++) {
       physics.vehicle.updateWheelTransform(i);
       const transform = physics.vehicle.wheelInfos[i].worldTransform;
@@ -673,7 +697,6 @@ async function boot() {
       if (lowFrameTime >= 4 && adaptiveScale > 0.66) {
         adaptiveScale = Math.max(0.65, adaptiveScale - 0.15);
         applyGraphics();
-        if (adaptiveScale < 0.8) renderer.shadowMap.enabled = false;
         lowFrameTime = 0;
       }
     }
@@ -805,6 +828,7 @@ async function boot() {
         steering: physics.steering,
         onRoad: physics.onRoad,
         slip: physics.slip,
+        wheelContacts: physics.vehicle.numWheelsOnGround,
         fps,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
