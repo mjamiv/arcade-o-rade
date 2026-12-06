@@ -57,3 +57,10 @@ GitHub's GPU-less runner initially timed out on two concurrent desktop rendering
 - Physics tests: all three cars finish valid three-lap runs using steering/pedals; controlled ramp approaches verify airborne suspension and four-wheel landing. Additional checks cover progressive drift and preservation of both record categories.
 - Chromium browser suite: 14 passed, six skipped by project/input scope. This includes iPad-landscape emulation, touch drift and brake priority, rotation, recovery, and camera changes. Default graphics visually inspected in Chromium.
 - Real iPad Safari performance and a full race through the browser input adapter remain unverified.
+
+## Custom Garage
+
+- Local quality gate passed: 20 unit/integration tests and 18 Playwright scenarios; nine intentional project-scope skips. Desktop and phone Chromium verified per-car builds, reload and isolated reset. Short-landscape iPad emulation checked both the garage and the editor. Desktop keyboard testing collected, held and used the opening Nitro; iPad touch emulation used a Free Drive starter item and verified that recovery cleared it.
+- Inspected actual showroom images for all three cars: Balanced desktop and portrait phone emulation, and Low short-landscape iPad emulation. The side view fits the GT without clipping on a portrait phone. Cars remain original stylized procedural models.
+- A customized GT completed three valid browser laps using the standard gamepad input path with a virtual controller, an accelerated test clock and no movement or race-state injection. The pilot collected and activated Nitro, jumped and regained all four wheel contacts, reached Results, and saved a new personal best in the Custom Garage category. Results: **1:33.625 / 1:31.858 / 1:31.842**. No uncaught browser errors. The accelerated test is not an FPS benchmark or physical-controller test.
+- Physical iPad and Android performance and Safari behavior for this revision are not certified.

@@ -190,9 +190,32 @@ test('iPad menus, settings and controls fit landscape sizes and short browser ch
   ]) {
     await page.setViewportSize(size);
     await inFrame(page, '#start');
+    await page.locator('#build-open').tap();
+    await inFrame(page, '#build-glow');
+    await page.locator('#build-close').tap();
     await page.locator('#settings-open').tap();
     await inFrame(page, '#settings');
     await page.locator('#auto-accelerate').uncheck();
     await page.locator('#settings-close').click();
   }
+});
+
+test('tap a stored Free Drive power on an iPad and clear it on recovery', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.locator('#build-open').tap({ timeout: 45000 });
+  await page.getByLabel('FREE DRIVE POWER').selectOption('air');
+  await page.locator('#build-close').tap();
+  await page.locator('#mode-practice').tap();
+  await page.locator('#start').tap();
+  const power = page.getByRole('button', { name: 'Use stored power' });
+  await expect(power).toBeEnabled({ timeout: 45000 });
+  await expect(power).toContainText('Air Assist ready');
+  await power.tap();
+  await expect(power).toHaveAttribute('data-active', 'true');
+  await expect(power).toContainText(/Air Assist · [0-9]/);
+  await page.getByRole('button', { name: 'Recover vehicle' }).tap();
+  await expect(power).toHaveAttribute('data-active', 'false');
+  await expect(power).toContainText('Power slot empty');
 });

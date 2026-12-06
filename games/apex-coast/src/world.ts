@@ -316,7 +316,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     const x = 450 + Math.cos(angle) * r,
       z = Math.sin(angle) * r;
     const h = 90 + rand() * 180;
-    const g = new THREE.ConeGeometry(160 + rand() * 250, h, 28, 14);
+    const g = new THREE.ConeGeometry(160 + rand() * 250, h, 20, 7);
     const a = g.attributes.position;
     for (let j = 0; j < a.count; j++) {
       if (a.getY(j) < h * 0.4) {
@@ -348,7 +348,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     material(0x716451),
     positions.length,
   );
-  const pineGeo = new THREE.ConeGeometry(2.3, 7, 16, 9);
+  const pineGeo = new THREE.ConeGeometry(2.3, 7, 10, 3);
   const pinePos = pineGeo.attributes.position;
   for (let i = 0; i < pinePos.count; i++) {
     const factor =

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { jump, jumpFaces, jumpVertices } from './jump.ts';
+import { jumps, jumpFaces } from './jump.ts';
 import { trackPose, TRACK_WIDTH } from './track.ts';
 
 export function addNightDetails(scene: THREE.Scene) {
@@ -115,38 +115,43 @@ export function addNightDetails(scene: THREE.Scene) {
   }
   scene.add(lights, spill);
 
-  const wedge = new THREE.BufferGeometry();
-  wedge.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(jumpVertices.flat(), 3),
-  );
-  wedge.setIndex(
-    jumpFaces.flatMap((f) =>
-      f.length === 3 ? f : [f[0], f[1], f[2], f[0], f[2], f[3]],
-    ),
-  );
-  const ramp = new THREE.Mesh(
-    wedge,
-    new THREE.MeshStandardMaterial({ color: 0x3d2647, roughness: 0.49 }),
-  );
-  wedge.computeVertexNormals();
-  ramp.position.copy(jump.position);
-  ramp.position.y = 0.02;
-  ramp.rotation.y = jump.yaw;
-  ramp.receiveShadow = true;
-  scene.add(ramp);
-  const marks = new THREE.MeshBasicMaterial({ color: 0xffc45c });
-  for (let i = 1; i <= 4; i++) {
-    const bar = new THREE.Mesh(
-      new THREE.PlaneGeometry(jump.width - 0.5, 0.16),
-      marks,
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0x444c62,
+    metalness: 0.5,
+    roughness: 0.36,
+  });
+  const marks = new THREE.MeshBasicMaterial({ color: 0xffbd48 });
+  for (const jump of jumps) {
+    const wedge = new THREE.BufferGeometry();
+    wedge.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(jump.vertices.flat(), 3),
     );
-    bar.rotation.x = -Math.PI / 2 + Math.atan2(jump.height, jump.length);
-    bar.position.set(
-      0,
-      (jump.height * i) / 4 + 0.018,
-      jump.length / 2 - (jump.length * i) / 4 + (i === 4 ? 0.1 : 0),
+    wedge.setIndex(
+      jumpFaces.flatMap((f) =>
+        f.length === 3 ? f : [f[0], f[1], f[2], f[0], f[2], f[3]],
+      ),
     );
-    ramp.add(bar);
+    const flatWedge = wedge.toNonIndexed();
+    wedge.dispose();
+    flatWedge.computeVertexNormals();
+    const ramp = new THREE.Mesh(flatWedge, steel);
+    ramp.position.copy(jump.position);
+    ramp.rotation.y = jump.yaw;
+    scene.add(ramp);
+    for (let i = 1; i <= 4; i++) {
+      const fraction = i * 0.23;
+      const bar = new THREE.Mesh(
+        new THREE.PlaneGeometry(jump.width - 0.42, 0.18),
+        marks,
+      );
+      bar.rotation.x = -Math.PI / 2 + Math.atan2(jump.height, jump.length);
+      bar.position.set(
+        0,
+        jump.height * fraction + 0.018,
+        jump.length * (0.5 - fraction),
+      );
+      ramp.add(bar);
+    }
   }
 }

@@ -28,8 +28,8 @@ export interface VehicleSpec {
 }
 export const VEHICLES: VehicleSpec[] = [
   {
-    id: 'vantage',
-    name: 'VANTAGE GT',
+    id: 'gt-scortcher',
+    name: 'GT SCORTCHER',
     subtitle: 'Precision, unleashed.',
     kind: 'gt',
     description:
@@ -57,19 +57,19 @@ export const VEHICLES: VehicleSpec[] = [
     brake: 70,
   },
   {
-    id: 'rally',
-    name: 'RALLY RS',
-    subtitle: 'Grip. Go. Repeat.',
+    id: 'twin-mill',
+    name: 'GREEN TWIN MILL',
+    subtitle: 'Two engines. No apology.',
     kind: 'rally',
     description:
-      'Turbo power and all-wheel traction. Confidence on the circuit, composure on the grass.',
-    color: 0x4a87dc,
+      'Twin exposed V8s, a long nose, and a low canopy. All-wheel traction keeps the power usable.',
+    color: 0x42bb18,
     mass: 1420,
     torque: 390,
     power: 295,
     wheelbase: 2.54,
     track: 1.57,
-    length: 4.05,
+    length: 4.45,
     width: 1.83,
     radius: 0.35,
     suspension: 0.36,
@@ -86,13 +86,13 @@ export const VEHICLES: VehicleSpec[] = [
     brake: 80,
   },
   {
-    id: 'summit',
-    name: 'SUMMIT X',
-    subtitle: 'Take the long way.',
+    id: 'baja-blaster',
+    name: 'BAJA BLASTER',
+    subtitle: 'Built for the landing.',
     kind: 'truck',
     description:
-      'Big torque, long-travel suspension, and real heft. Brake early and feel the weight transfer.',
-    color: 0xc3c7b3,
+      'Long-travel suspension, chunky tires, and a rally light bar. Take the ramp instead of going around.',
+    color: 0x4a87dc,
     mass: 2320,
     torque: 530,
     power: 340,
@@ -115,4 +115,4 @@ export const VEHICLES: VehicleSpec[] = [
     brake: 115,
   },
 ];
-export const COLORS = [0xef5b25, 0xeff0e9, 0x1a4146, 0x4a87dc, 0xb32938];
+export const COLORS = [0xef5b25, 0xeff0e9, 0x42bb18, 0x4a87dc, 0xb32938];

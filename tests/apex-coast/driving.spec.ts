@@ -48,11 +48,11 @@ test('choose a vehicle, drive with physical motion, pause, resume, and recover',
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openGame(page);
-  await page.getByRole('button', { name: 'Select SUMMIT X' }).click();
-  expect((await telemetry(page)).vehicle).toBe('summit');
-  await page.getByRole('button', { name: 'Select RALLY RS' }).click();
-  expect((await telemetry(page)).vehicle).toBe('rally');
-  await page.getByRole('button', { name: 'Select VANTAGE GT' }).click();
+  await page.getByRole('button', { name: 'Select BAJA BLASTER' }).click();
+  expect((await telemetry(page)).vehicle).toBe('baja-blaster');
+  await page.getByRole('button', { name: 'Select GREEN TWIN MILL' }).click();
+  expect((await telemetry(page)).vehicle).toBe('twin-mill');
+  await page.getByRole('button', { name: 'Select GT SCORTCHER' }).click();
   await start(page);
   const origin = (await telemetry(page)).position;
   await page.keyboard.down('KeyW');
@@ -168,4 +168,93 @@ test('unsupported graphics show recovery guidance instead of a blank screen', as
   await expect(
     page.getByRole('link', { name: 'Back to the arcade' }),
   ).toBeVisible();
+});
+
+test('different builds stay with each car, including reload and reset', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openGame(page);
+  const edit = async () =>
+    page.getByRole('button', { name: /customize car/i }).click();
+  const done = async () =>
+    page.getByRole('button', { name: /done customizing/i }).click();
+  await edit();
+  const paint = page.getByRole('button', { name: 'Atlantic blue' });
+  await paint.click();
+  await expect(paint).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#custom-paint').fill('#f093ca');
+  await page.getByLabel('FINISH').selectOption('Matte');
+  await page.getByLabel('LIVERY').selectOption('Lightning');
+  await page.getByLabel('WHEELS').selectOption('Bronze Mesh');
+  await page.getByLabel('BODY KIT').selectOption('Track');
+  await page.getByLabel('UNDERGLOW').selectOption('Hot Pink');
+  const rear = page.getByRole('button', { name: 'REAR', exact: true });
+  await rear.click();
+  await expect(rear).toHaveAttribute('aria-pressed', 'true');
+  await done();
+  const truck = page.getByRole('button', { name: 'Select BAJA BLASTER' });
+  await truck.click();
+  await edit();
+  await expect(page.locator('#custom-paint')).toHaveValue('#4a87dc');
+  await expect(page.getByLabel('BODY KIT')).toHaveValue('Factory');
+  await page.getByLabel('BODY KIT').selectOption('Street');
+  await done();
+  await page.reload();
+  await expect(truck).toHaveAttribute('aria-pressed', 'true', {
+    timeout: 45000,
+  });
+  await edit();
+  await expect(page.getByLabel('BODY KIT')).toHaveValue('Street');
+  await done();
+  await page.getByRole('button', { name: 'Select GT SCORTCHER' }).click();
+  await edit();
+  await expect(page.locator('#custom-paint')).toHaveValue('#f093ca');
+  await expect(page.getByLabel('FINISH')).toHaveValue('Matte');
+  await expect(page.getByLabel('LIVERY')).toHaveValue('Lightning');
+  await expect(page.getByLabel('WHEELS')).toHaveValue('Bronze Mesh');
+  await expect(page.getByLabel('BODY KIT')).toHaveValue('Track');
+  await expect(page.getByLabel('UNDERGLOW')).toHaveValue('Hot Pink');
+  await page.getByRole('button', { name: 'Reset this car' }).click();
+  await expect(page.locator('#custom-paint')).toHaveValue('#ef5b25');
+  await expect(page.getByLabel('BODY KIT')).toHaveValue('Factory');
+  await done();
+  await truck.click();
+  await edit();
+  await expect(page.getByLabel('BODY KIT')).toHaveValue('Street');
+  expect(errors).toEqual([]);
+});
+
+test('Time Trial leaves the practice item in the garage; collect and time a Nitro boost', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Keyboard pickup flow.');
+  test.setTimeout(120000);
+  await openGame(page);
+  await page.locator('#build-open').click();
+  await page.getByLabel('FREE DRIVE POWER').selectOption('air');
+  await page.locator('#build-close').click();
+  await start(page);
+  const power = page.getByRole('button', { name: 'Use stored power' });
+  await expect(power).toHaveAttribute('aria-disabled', 'true');
+  await expect(power).toContainText('Power slot empty');
+  await page.keyboard.down('KeyW');
+  await expect(power).toContainText('Nitro ready', { timeout: 45000 });
+  await expect(power).toHaveAttribute('data-active', 'false');
+  await page.keyboard.up('KeyW');
+  await page.getByRole('button', { name: 'Pause driving' }).click();
+  await expect(power).toHaveAttribute('data-active', 'false');
+  await page.locator('#resume').click();
+  await expect(power).toContainText('Nitro ready');
+  await page.keyboard.down('KeyW');
+  await page.keyboard.press('KeyX');
+  await expect(power).toHaveAttribute('data-active', 'true', { timeout: 5000 });
+  await expect(power).toContainText(/Nitro · [0-9]/);
+  await page.keyboard.up('KeyW');
+  await expect(power).toHaveAttribute('data-active', 'false', {
+    timeout: 45000,
+  });
+  await expect(power).not.toContainText('Nitro ready');
 });
