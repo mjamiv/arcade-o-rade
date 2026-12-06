@@ -1548,8 +1548,9 @@ body {
 #loading {
   right: auto;
   bottom: auto;
-  width: var(--play-width, 100vw);
-  height: var(--play-height, 100dvh);
+  /* Contain the layers while the visual viewport resize event is pending. */
+  width: min(var(--play-width, 100vw), 100vw);
+  height: min(var(--play-height, 100dvh), 100dvh);
 }
 button,
 a {
@@ -1574,7 +1575,7 @@ body.driving #hud {
   overflow-y: auto;
 }
 dialog {
-  max-height: calc(var(--play-height, 100dvh) - 32px);
+  max-height: calc(min(var(--play-height, 100dvh), 100dvh) - 32px);
 }
 .setting select,
 .setting input {
