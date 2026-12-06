@@ -32,6 +32,7 @@ export class Controls {
         KeyR: 'recover',
         KeyM: 'mute',
         KeyF: 'fullscreen',
+        KeyX: 'power',
       };
       if (actions[key]) this.onAction(actions[key]);
     });
@@ -108,12 +109,13 @@ export class Controls {
         [9, 'pause'],
         [3, 'camera'],
         [1, 'recover'],
+        [2, 'power'],
       ] as const) {
         const pressed = pad.buttons[index]?.pressed ?? false;
         if (pressed && !this.previousButtons[index]) this.onAction(action);
         this.previousButtons[index] = pressed;
       }
-    }
+    } else this.previousButtons.length = 0;
     // Auto-go is only armed by the active touch driving screen, never menus.
     if (this.autoAccelerate && !pad) throttle = Math.max(throttle, 1);
     if (brake > 0 || handbrake) throttle = 0;

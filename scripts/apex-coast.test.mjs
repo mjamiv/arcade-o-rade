@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import * as CANNON from 'cannon-es';
 import { DrivingPhysics } from '../games/apex-coast/src/physics.ts';
 import { jumps } from '../games/apex-coast/src/jump.ts';
-import { PickupState, pickupPads } from '../games/apex-coast/src/pickups.ts';
-import { VEHICLES } from '../games/apex-coast/src/vehicles.ts';
+import {
+  PickupState,
+  PowerSlot,
+  pickupPads,
+} from '../games/apex-coast/src/pickups.ts';
+import { COLORS, VEHICLES } from '../games/apex-coast/src/vehicles.ts';
 import { RaceState } from '../games/apex-coast/src/race.ts';
 import { parseSave } from '../games/apex-coast/src/save.ts';
 import {
@@ -171,6 +175,7 @@ test('save parsing tolerates corruption and rejects impossible values', () => {
     }),
   );
   assert.equal(saved.vehicle, 2);
+  assert.equal(saved.builds[2].paint, `#${COLORS[4].toString(16)}`);
   assert.equal(saved.volume, 100);
   assert.deepEqual(saved.bests, { 'summit-unassisted': 90 });
   assert.equal(saved.assists, false);
@@ -243,6 +248,8 @@ test('pickup pads require a forward ground-level pass and cannot be farmed by st
     assert.equal(items.update(0.01, x, 2, z, 20), undefined);
     assert.equal(items.update(0.01, x, 1, z, -8), undefined);
     assert.equal(items.update(0.01, x, 1, z, 0), undefined);
+    assert.equal(items.update(0.01, x, 1, z, 8, false), undefined);
+    assert.equal(items.available(index), true);
     assert.equal(items.update(0.01, x, 1, z, 8), power);
     assert.equal(items.available(index), false);
     assert.equal(items.update(0.01, x, 1, z, 8), undefined);
@@ -273,16 +280,104 @@ test('nitro raises acceleration, grip increases tire bite, and effects expire or
   assert.equal(p.powerTime, 0);
 });
 
-test('original, night, and stunt records survive together', () => {
+test('original, night, stunt and Custom Garage records survive together', () => {
   const bests = {
     'vantage-assisted': 99,
     'neon-vantage-assisted': 103,
     'stunt-gt-scortcher-assisted': 95,
     'stunt-baja-blaster-unassisted': 102,
     'stunt-twin-mill-assisted': 98,
+    'custom-twin-mill-assisted': 97,
   };
   assert.deepEqual(
     parseSave(JSON.stringify({ version: 1, bests })).bests,
     bests,
   );
+});
+
+test('separate car builds survive reload while malformed options fall back independently', () => {
+  const stock = parseSave(null);
+  const builds = [
+    {
+      paint: '#F29BD0',
+      finish: 'Metallic',
+      kit: 'Track',
+      rims: 'Bronze Mesh',
+      glow: 'Ice Blue',
+      livery: 'Lightning',
+    },
+    { paint: 'url(evil)', kit: 'unknown', finish: [], livery: 'Race Number' },
+    { paint: '#990033', finish: 'Matte' },
+  ];
+  const save = parseSave(
+    JSON.stringify({ version: 1, builds, practicePower: 'air' }),
+  );
+  assert.deepEqual(save.builds[0], { ...builds[0], paint: '#f29bd0' });
+  assert.deepEqual(save.builds[1], {
+    ...stock.builds[1],
+    livery: 'Race Number',
+  });
+  assert.deepEqual(save.builds[2], {
+    ...stock.builds[2],
+    paint: '#990033',
+    finish: 'Matte',
+  });
+  assert.equal(save.practicePower, 'air');
+  assert.equal(
+    parseSave('{"version":1,"practicePower":"constructor"}').practicePower,
+    undefined,
+  );
+  assert.deepEqual(parseSave(JSON.stringify(save)), save);
+});
+
+test('powers are held until used; a full slot or active effect cannot be overwritten', () => {
+  const slot = new PowerSlot();
+  assert.equal(slot.store('nitro'), true);
+  assert.equal(slot.store('air'), false);
+  assert.equal(slot.held, 'nitro');
+  assert.equal(slot.release(), 'nitro');
+  assert.equal(slot.release(), undefined);
+  assert.equal(slot.store('grip'), true);
+  assert.equal(slot.release('nitro'), undefined);
+  assert.equal(slot.held, 'grip');
+  assert.equal(slot.release(), 'grip');
+  slot.reset('air');
+  assert.equal(slot.held, 'air');
+  slot.reset();
+  assert.equal(slot.held, undefined);
+});
+
+test('Air Assist reduces the tilt of an airborne car without adding forward thrust', () => {
+  const ones = ['normal', 'powered'].map((kind) => {
+    const p = new DrivingPhysics(VEHICLES[0]);
+    p.body.position.y += 10;
+    p.body.quaternion.setFromEuler(0.42, 0, -0.25);
+    p.body.velocity.set(0, 0, -14);
+    p.body.angularVelocity.set(0.26, 0, -0.14);
+    if (kind === 'powered') p.activatePower('air');
+    step(p, 0.32);
+    assert.equal(p.vehicle.numWheelsOnGround, 0);
+    return {
+      tilt: p.body.quaternion.vmult(new CANNON.Vec3(0, 1, 0)).y,
+      forward: p.body.velocity.z,
+    };
+  });
+  assert.ok(ones[1].tilt > ones[0].tilt + 0.025, JSON.stringify(ones));
+  assert.ok(Math.abs(ones[1].forward - ones[0].forward) < 0.01);
+});
+
+test('all three cars can collect the first Nitro by accelerating straight from the grid', () => {
+  for (const spec of VEHICLES) {
+    const physics = new DrivingPhysics(spec);
+    const pads = new PickupState();
+    physics.reset(0.003);
+    step(physics, 3.3, { ...idle, brake: 1, allowReverse: false });
+    let power;
+    for (let i = 0; i < 450 && !power; i++) {
+      physics.update({ ...idle, throttle: 1 }, 1 / 120);
+      const { x, y, z } = physics.body.position;
+      power = pads.update(1 / 120, x, y, z, physics.signedSpeed);
+    }
+    assert.equal(power, 'nitro', spec.id);
+  }
 });

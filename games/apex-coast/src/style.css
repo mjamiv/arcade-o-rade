@@ -1739,19 +1739,274 @@ body.touch .drive-hints button {
   }
 }
 
-.power-status {
-  width: max-content;
-  max-width: 100%;
-  margin-top: 0.2rem;
-  color: #7bfaff;
-  text-shadow: 0 0 8px #108fbd;
-  font-size: 0.94rem;
-  letter-spacing: 0.12em;
+/* Custom Garage */
+.workshop-link {
+  color: #edff9e;
+  background: #19262e;
+  border: 1px solid #a6b969;
+  padding: 8px 13px;
+  min-height: 38px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
 }
-.power-status.grip {
-  color: #d1ff78;
-  text-shadow: 0 0 8px #63b31d;
+.workshop-link span {
+  margin-left: 0.5em;
 }
-.power-status:empty {
+.is-customizing .car-label,
+.is-customizing .garage-copy,
+.is-customizing .garage-bottom {
   display: none;
+}
+#builder {
+  pointer-events: auto;
+  width: min(350px, 42vw);
+  margin-block: auto;
+  padding: 16px;
+  border: 1px solid #4c5e72;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #171f2ff7, #0f1724f5);
+  box-shadow: 0 14px 36px #060b16a0;
+}
+.builder-head,
+.build-paint,
+.build-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.builder-head h2 {
+  margin: 3px 0 0;
+  font:
+    italic 800 clamp(25px, 3vw, 40px) / 0.98 'Barlow Condensed',
+    sans-serif;
+}
+.builder-head .eyebrow {
+  font-size: 9px;
+  letter-spacing: 0.17em;
+  color: #d9f78f;
+}
+#build-close,
+#build-angles button {
+  color: #e9f4f9;
+  background: #1e2c3f;
+  border: 1px solid #5d7389;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  min-height: 40px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+#build-close,
+#build-angles [aria-pressed='true'] {
+  color: #172323;
+  background: #e7fb86;
+  border-color: #e7fb86;
+}
+.build-paint {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.paint-picker,
+.build-grid label {
+  color: #cedbe7;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+.paint-picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#custom-paint {
+  padding: 2px;
+  height: 36px;
+  width: 43px;
+  border: 1px solid #60758a;
+  border-radius: 5px;
+  background: #222c3b;
+  cursor: pointer;
+}
+#builder #paint-options {
+  gap: 8px;
+}
+#builder .paint {
+  width: 24px;
+  height: 24px;
+}
+.build-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.build-grid select {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border: 1px solid #475d71;
+  border-radius: 6px;
+  font-size: 16px;
+  background: #1e2c3f;
+  color: #f2f6f9;
+}
+.build-foot {
+  margin-top: 10px;
+  font-size: 10px;
+  color: #acbbca;
+}
+#build-reset {
+  color: #f4dda7;
+  background: transparent;
+  padding: 5px 0;
+  min-height: 32px;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+#build-angles {
+  position: absolute;
+  right: 7%;
+  bottom: 10%;
+  display: flex;
+  gap: 5px;
+}
+@media (orientation: portrait) {
+  #builder {
+    width: min(100%, 465px);
+    margin: auto auto 0;
+  }
+  .is-customizing .garage-header {
+    margin-bottom: clamp(220px, 39vh, 360px);
+  }
+  #build-angles {
+    right: 5%;
+    bottom: auto;
+    top: clamp(225px, 40vh, 380px);
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .garage-copy .garage-intro {
+    display: none;
+  }
+  .workshop-link {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+  #builder {
+    margin-block: 7px 0;
+    width: min(335px, 53vw);
+    padding: 10px;
+  }
+  .build-paint {
+    margin-block: 5px;
+  }
+  .build-grid {
+    gap: 5px 8px;
+  }
+  .build-foot {
+    margin-top: 4px;
+  }
+  #build-angles {
+    bottom: 5%;
+    right: 5%;
+  }
+}
+
+/* A single stored item, shared across keyboard, touch and controller. */
+#power-button {
+  --power-color: #b5c6d7;
+  position: absolute;
+  left: 50%;
+  bottom: 66px;
+  transform: translateX(-50%);
+  min-height: 46px;
+  padding: 6px 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  border: 1px solid var(--power-color);
+  border-radius: 8px;
+  color: var(--power-color);
+  background: #121e30f0;
+  text-align: left;
+}
+#power-button[data-power='nitro'] {
+  --power-color: #7bfaff;
+}
+#power-button[data-power='grip'] {
+  --power-color: #d1ff78;
+}
+#power-button[data-power='air'] {
+  --power-color: #ffbd88;
+}
+#power-button[data-active='true'] {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--power-color), transparent 50%);
+}
+#power-button[aria-disabled='true'] {
+  cursor: default;
+}
+#power-status,
+#power-hint {
+  display: block;
+  white-space: nowrap;
+}
+#power-status {
+  font-size: 11px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+#power-hint {
+  margin-top: 3px;
+  color: #e2e9ef;
+  font-size: 10px;
+}
+#power-icon {
+  font-size: 20px;
+}
+.power-key {
+  font: 700 12px monospace;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+#power-meter {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  transform-origin: left;
+  background: var(--power-color);
+}
+body.touch #power-button {
+  bottom: calc(
+    max(22px, env(safe-area-inset-bottom)) + clamp(80px, 12vh, 112px) + 15px
+  );
+}
+body.touch .power-key {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  body.touch #power-button {
+    left: auto;
+    right: 12px;
+    transform: none;
+    bottom: calc(
+      max(22px, env(safe-area-inset-bottom)) + clamp(80px, 12vh, 112px) + 10px
+    );
+  }
+  body.touch .speedometer {
+    bottom: 186px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  body.touch #power-button {
+    bottom: 110px;
+  }
 }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { glowColors, glows } from './build.ts';
+import type { CarBuild } from './build.ts';
 import type { VehicleSpec } from './vehicles.ts';
 
 export interface CarModel {
@@ -8,6 +10,7 @@ export interface CarModel {
   wheels: THREE.Group[];
   paint: THREE.MeshPhysicalMaterial;
   brakeLights: THREE.MeshStandardMaterial;
+  decal?: THREE.CanvasTexture;
 }
 const mat = (color: number, metalness = 0, roughness = 0.5) =>
   new THREE.MeshStandardMaterial({ color, metalness, roughness });
@@ -85,17 +88,22 @@ function profile(sections: number[][]) {
 }
 export function createCar(
   spec: VehicleSpec,
-  color: number,
+  build: CarBuild,
   studio: THREE.Texture,
 ): CarModel {
   const body = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({
-    color,
-    metalness: 0.43,
-    roughness: 0.22,
+    color: build.paint,
+    metalness:
+      build.finish === 'Metallic'
+        ? 0.71
+        : build.finish === 'Matte'
+          ? 0.12
+          : 0.36,
+    roughness: build.finish === 'Matte' ? 0.69 : 0.22,
     envMap: studio,
     envMapIntensity: 0.93,
-    clearcoat: 1,
+    clearcoat: build.finish === 'Matte' ? 0 : 1,
     clearcoatRoughness: 0.16,
   });
   const black = mat(0x13191b, 0.1, 0.56),
@@ -281,14 +289,21 @@ export function createCar(
       box(body, accent, [1.27, 0.03, 0.25], [0, 0.475, l - 0.28]);
     } else {
       for (const side of [-1, 1]) {
-        box(body, black, [0.095, 0.34, 0.11], [side * w * 0.69, 0.6, l - 0.3]);
-        const endplate = box(
-          body,
-          black,
-          [0.054, 0.18, 0.35],
-          [side * w * 0.99, 0.77, l - 0.25],
-        );
-        endplate.rotation.x = 0.18;
+        if (build.kit === 'Factory') {
+          box(
+            body,
+            black,
+            [0.095, 0.34, 0.11],
+            [side * w * 0.69, 0.6, l - 0.3],
+          );
+          const endplate = box(
+            body,
+            black,
+            [0.054, 0.18, 0.35],
+            [side * w * 0.99, 0.77, l - 0.25],
+          );
+          endplate.rotation.x = 0.18;
+        }
         const stripe = box(
           body,
           accent,
@@ -297,8 +312,9 @@ export function createCar(
         );
         stripe.rotation.x = -0.16;
       }
-      box(body, paint, [2 * w, 0.067, 0.33], [0, 0.79, l - 0.27]).rotation.x =
-        -0.13;
+      if (build.kit === 'Factory')
+        box(body, paint, [2 * w, 0.067, 0.33], [0, 0.79, l - 0.27]).rotation.x =
+          -0.13;
       box(body, black, [w * 1.8, 0.055, 0.26], [0, -0.015, -l + 0.03]);
     }
   }
@@ -411,6 +427,125 @@ export function createCar(
   }
   box(body, black, [w * 1.46, 0.107, 0.08], [0, 0.068, l + 0.019]);
   box(body, machined, [0.32, 0.086, 0.019], [0, 0.19, l + 0.021]);
+  const decal = createDecal(build.livery, baja ? '03' : twin ? '02' : '01');
+  if (decal) {
+    const vinyl = new THREE.MeshBasicMaterial({
+      map: decal,
+      transparent: true,
+      alphaTest: 0.5,
+      toneMapped: false,
+    });
+    for (const sign of [-1, 1]) {
+      const graphic = mesh(
+        new THREE.PlaneGeometry(baja ? 1.1 : 0.8, baja ? 0.39 : 0.34),
+        vinyl,
+        body,
+        sign * w * (baja ? 0.905 : 0.925),
+        baja ? 0.38 : 0.275,
+        -0.17,
+      );
+      graphic.rotation.y = (sign * Math.PI) / 2;
+    }
+  }
+  if (build.kit !== 'Factory') {
+    const guard = build.kit === 'Track' ? black : machined;
+    // Low-profile bolt-ons are cosmetic; they do not change contact geometry.
+    for (const sign of [-1, 1]) {
+      box(
+        body,
+        guard,
+        [0.14, 0.075, spec.wheelbase - arch * 2],
+        [sign * w, baja ? 0.12 : -0.02, 0],
+      );
+      if (build.kit === 'Track') {
+        const canard = box(
+          body,
+          guard,
+          [0.26, 0.035, 0.31],
+          [sign * w * 0.84, baja ? 0.26 : 0.11, -l + 0.12],
+        );
+        canard.rotation.z = sign * 0.25;
+        canard.rotation.x = 0.11;
+        box(
+          body,
+          guard,
+          [0.037, 0.16, 0.26],
+          [sign * 0.4, baja ? 0.13 : 0.044, l + 0.07],
+        );
+      }
+    }
+    if (baja) {
+      box(body, guard, [1.64, 0.14, 0.15], [0, 0.25, -l - 0.17]);
+      const spare = mesh(
+        new THREE.TorusGeometry(0.34, 0.094, 10, 28),
+        rubber,
+        body,
+        0,
+        0.75,
+        1.66,
+      );
+      spare.rotation.x = -Math.PI / 2;
+      mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.1, 24),
+        guard,
+        body,
+        0,
+        0.76,
+        1.66,
+      );
+    } else if (build.kit === 'Track') {
+      const deck = twin ? 0.73 : 0.95;
+      for (const sign of [-1, 1]) {
+        box(
+          body,
+          guard,
+          [0.045, 0.27, 0.16],
+          [sign * w * 0.67, deck - 0.13, l - 0.22],
+        );
+        box(body, guard, [0.045, 0.15, 0.4], [sign * w * 0.99, deck, l - 0.25]);
+      }
+      box(body, guard, [w * 1.95, 0.05, 0.36], [0, deck, l - 0.25]).rotation.x =
+        -0.12;
+    } else {
+      box(
+        body,
+        guard,
+        [w * 1.5, 0.073, 0.15],
+        [0, twin ? 0.51 : 0.44, l - 0.12],
+      );
+    }
+  }
+  const glow = glowColors[glows.indexOf(build.glow)];
+  if (glow) {
+    const emitter = new THREE.MeshBasicMaterial({
+      color: glow,
+      toneMapped: false,
+    });
+    for (const sign of [-1, 1])
+      box(
+        body,
+        emitter,
+        [0.034, 0.023, spec.wheelbase - arch * 2 - 0.1],
+        [sign * w * 0.95, baja ? 0.066 : -0.078, 0],
+      );
+    box(
+      body,
+      emitter,
+      [w * 1.48, 0.023, 0.038],
+      [0, baja ? 0.136 : 0.036, l + 0.067],
+    );
+  }
+  const rimStyle =
+    build.rims === 'Bronze Mesh'
+      ? 10
+      : build.rims === 'Black Five-Spoke'
+        ? 5
+        : 7;
+  const wheelMetal =
+    build.rims === 'Alloy'
+      ? chrome
+      : mat(build.rims === 'Bronze Mesh' ? 0xcb8c4a : 0x272938, 0.68, 0.3);
+  wheelMetal.envMap = studio;
   const wheels: THREE.Group[] = [];
   for (let i = 0; i < 4; i++) {
     const wheel = new THREE.Group();
@@ -452,35 +587,30 @@ export function createCar(
     }
     for (const side of [-1, 1]) {
       const rim = mesh(
-        new THREE.CylinderGeometry(
-          spec.radius * 0.71,
-          spec.radius * 0.71,
-          0.02,
-          24,
-        ),
-        chrome,
+        new THREE.TorusGeometry(spec.radius * 0.7, 0.018, 5, 32),
+        wheelMetal,
         wheel,
         side * 0.127,
       );
-      rim.rotation.z = Math.PI / 2;
+      rim.rotation.y = Math.PI / 2;
       const disc = mesh(
         new THREE.CylinderGeometry(
-          spec.radius * 0.57,
-          spec.radius * 0.57,
+          spec.radius * 0.5,
+          spec.radius * 0.5,
           0.024,
           24,
         ),
-        black,
+        machined,
         wheel,
-        side * 0.137,
+        side * 0.11,
       );
       disc.rotation.z = Math.PI / 2;
-      for (let j = 0; j < 7; j++) {
-        const a = (j * Math.PI * 2) / 7;
+      for (let j = 0; j < rimStyle; j++) {
+        const a = (j * Math.PI * 2) / rimStyle;
         const spoke = box(
           wheel,
-          chrome,
-          [0.027, spec.radius * 0.55, 0.038],
+          wheelMetal,
+          [0.027, spec.radius * 0.55, rimStyle === 5 ? 0.066 : 0.038],
           [
             side * 0.15,
             Math.cos(a) * spec.radius * 0.34,
@@ -488,11 +618,11 @@ export function createCar(
           ],
           0.008,
         );
-        spoke.rotation.x = a;
+        spoke.rotation.x = a + (rimStyle === 10 ? 0.2 * (j % 2 ? -1 : 1) : 0);
       }
       const hub = mesh(
         new THREE.CylinderGeometry(0.066, 0.066, 0.036, 12),
-        chrome,
+        wheelMetal,
         wheel,
         side * 0.15,
       );
@@ -508,7 +638,44 @@ export function createCar(
     wheels.push(wheel);
   }
   for (const group of [body, ...wheels]) consolidate(group);
-  return { body, wheels, paint, brakeLights };
+  return { body, wheels, paint, brakeLights, decal };
+}
+
+function createDecal(livery: CarBuild['livery'], number: string) {
+  if (livery === 'Clean') return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 112;
+  const ctx = canvas.getContext('2d')!;
+  if (livery === 'Race Number') {
+    ctx.fillStyle = '#f1f3e9';
+    ctx.fillRect(70, 7, 116, 98);
+    ctx.fillStyle = '#131828';
+    ctx.fillRect(70, 7, 116, 12);
+    ctx.fillRect(70, 93, 116, 12);
+    ctx.font = '900 63px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(number, 128, 57);
+  } else {
+    const bolt = (color: string, x: number, y: number) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + 0, y + 66);
+      ctx.lineTo(x + 131, y + 7);
+      ctx.lineTo(x + 117, y + 45);
+      ctx.lineTo(x + 215, y + 29);
+      ctx.lineTo(x + 75, y + 97);
+      ctx.lineTo(x + 86, y + 65);
+      ctx.closePath();
+      ctx.fill();
+    };
+    bolt('#10203e', 25, 7);
+    bolt('#faff93', 15, 0);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 
 function consolidate(group: THREE.Group) {

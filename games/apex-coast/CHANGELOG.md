@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Custom Garage
+
+- Build and save each car separately: a custom paint picker, gloss/metallic/matte finishes, side graphics, wheel styles, bolt-on Street and Track kits, and neon underglow. Inspect your build from three angles.
+- Pickups stay in a power slot until you use them. Time Nitro for a straight, Grip for a corner, or Air Assist before a jump. Choose a practice item in Free Drive; Time Trial starts empty and keeps separate bests.
+
 ## Unreleased — Stunt Garage
 
 - Added GT Scortcher, Baja Blaster, and Green Twin Mill with original detailed bodies, distinct equipment, physically based reflections, and a dedicated showroom.

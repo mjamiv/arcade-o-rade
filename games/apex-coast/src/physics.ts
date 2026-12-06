@@ -281,7 +281,9 @@ export class DrivingPhysics {
       body.quaternion.vmult(this.localUp, this.bodyUp);
       if (this.bodyUp.y > 0.15) {
         const strength =
-          spec.mass * (vehicle.numWheelsOnGround === 0 ? 5.2 : 2.5);
+          spec.mass *
+          (vehicle.numWheelsOnGround === 0 ? 5.2 : 2.5) *
+          (this.power === 'air' ? 2.25 : 1);
         body.torque.x -=
           strength * (this.bodyUp.z + body.angularVelocity.x * 0.27);
         body.torque.z +=

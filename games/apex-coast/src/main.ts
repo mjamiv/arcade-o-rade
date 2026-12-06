@@ -22,7 +22,24 @@ import {
   TRACK_WIDTH,
 } from './track.ts';
 import { parseSave, SAVE_KEY } from './save.ts';
-import { PickupState, pickupPads, powers } from './pickups.ts';
+import {
+  PickupState,
+  PowerSlot,
+  isPower,
+  pickupPads,
+  powers,
+} from './pickups.ts';
+import {
+  finishes,
+  glows,
+  glowColors,
+  kits,
+  liveries,
+  paintHex,
+  rims,
+  stockBuild,
+} from './build.ts';
+import type { CarBuild } from './build.ts';
 import { createPickupViews } from './pickup-view.ts';
 import { createShowroom } from './garage.ts';
 
@@ -43,7 +60,7 @@ function persist() {
   }
   if (!storageAvailable)
     $('save-note').textContent =
-      'Browser storage is unavailable. You can still play, but best times will not persist.';
+      'Browser storage is unavailable. You can still play, but builds and best times will not persist.';
 }
 const visible = (id: string, show: boolean) =>
   $(id).classList.toggle('hidden', !show);
@@ -80,6 +97,7 @@ async function boot() {
   room.dispose();
   reflections.dispose();
   const pickups = new PickupState();
+  const powerSlot = new PowerSlot();
   const pickupViews = createPickupViews(scene);
   const circuit = new THREE.Group();
   circuit.add(...scene.children.slice());
@@ -115,10 +133,34 @@ async function boot() {
     }),
   );
   scene.add(contactShadow);
+  const underglow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 5.7).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: contactShadow.material.map,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.44,
+    }),
+  );
+  // Share the falloff alpha; replace the shadow RGB with neutral white.
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 64;
+  const glowInk = glowCanvas.getContext('2d')!;
+  const falloff = glowInk.createRadialGradient(32, 32, 0, 32, 32, 32);
+  falloff.addColorStop(0, 'rgba(255,255,255,0.88)');
+  falloff.addColorStop(1, 'rgba(255,255,255,0)');
+  glowInk.fillStyle = falloff;
+  glowInk.fillRect(0, 0, 64, 64);
+  underglow.material.map = new THREE.CanvasTexture(glowCanvas);
+  scene.add(underglow);
   const controls = new Controls();
   const sound = new EngineAudio();
   sound.volume = save.volume / 100;
   let phase: 'garage' | 'driving' | 'paused' | 'results' = 'garage';
+  let customizing = false;
+  let buildAngle = 0;
   let physics: DrivingPhysics;
   let car: CarModel;
   let mode: RaceMode = 'time-trial';
@@ -161,7 +203,7 @@ async function boot() {
     ctx = map.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function key() {
-    return `stunt-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
+    return `custom-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
   }
   function message(text: string, seconds = 3) {
     $('race-message').textContent = text;
@@ -204,7 +246,7 @@ async function boot() {
       : 'AUTO GO · OFF';
     $<HTMLInputElement>('auto-accelerate').checked = save.autoAccelerate;
   }
-  function setCar(index: number) {
+  function renderBuild() {
     if (car) {
       scene.remove(car.body, ...car.wheels);
       const materials = new Set<THREE.Material>();
@@ -219,15 +261,23 @@ async function boot() {
           }
         });
       for (const mat of materials) mat.dispose();
+      car.decal?.dispose();
     }
+    car = createCar(
+      VEHICLES[save.vehicle],
+      save.builds[save.vehicle],
+      studio.texture,
+    );
+    scene.add(car.body, ...car.wheels);
+    snapCar();
+  }
+  function setCar(index: number) {
     save.vehicle = index;
     const spec = VEHICLES[index];
     physics = new DrivingPhysics(spec);
     physics.assists = save.assists;
     for (const b of world.barriers)
       physics.addBarrier(b.x, b.z, b.length, b.yaw);
-    car = createCar(spec, COLORS[save.color], studio.texture);
-    scene.add(car.body, ...car.wheels);
     for (let i = 0; i < 120; i++)
       physics.update({ ...emptyInput, brake: 1, allowReverse: false }, 1 / 120);
     $('floating-car-name').textContent = spec.name;
@@ -244,8 +294,9 @@ async function boot() {
         el.classList.toggle('active', i === index);
         el.setAttribute('aria-pressed', String(i === index));
       });
-    snapCar();
+    renderBuild();
     updateCamera(1, true);
+    refreshBuild();
     persist();
   }
   function capturePose() {
@@ -255,8 +306,12 @@ async function boot() {
     current[0].position.copy(physics.body.position);
     current[0].quaternion.copy(physics.body.quaternion);
     for (let i = 0; i < 4; i++) {
+      const wheel = physics.vehicle.wheelInfos[i];
+      // cannon-es clears the contact flag while recalculating the visual pose.
+      const contact = wheel.isInContact;
       physics.vehicle.updateWheelTransform(i);
-      const transform = physics.vehicle.wheelInfos[i].worldTransform;
+      wheel.isInContact = contact;
+      const transform = wheel.worldTransform;
       current[i + 1].position.copy(transform.position);
       current[i + 1].quaternion.copy(transform.quaternion);
     }
@@ -293,6 +348,9 @@ async function boot() {
       0.8,
       0.72 / Math.max(0.8, physics.body.position.y),
     );
+    underglow.position.copy(contactShadow.position);
+    underglow.position.y += 0.003;
+    underglow.rotation.y = contactShadow.rotation.y;
     car.brakeLights.emissiveIntensity = lastBrake > 0.1 ? 3 : 0.45;
   }
   function updateCamera(dt: number, snap = false) {
@@ -302,21 +360,61 @@ async function boot() {
     forward.y = 0;
     forward.normalize();
     right.set(-forward.z, 0, forward.x);
+    if ((!customizing || phase !== 'garage') && camera.view?.enabled)
+      camera.clearViewOffset();
     if (phase === 'garage') {
-      const angle = reduced ? 0.65 : 0.65 + Math.sin(garageTime * 0.1) * 0.12;
-      const distance = innerWidth < 760 ? 9.1 : 8.4;
+      const portraitBuild = customizing && innerHeight >= innerWidth;
+      const angle = customizing
+        ? [0.7, Math.PI / 2, 2.55][buildAngle]
+        : reduced
+          ? 0.65
+          : 0.65 + Math.sin(garageTime * 0.1) * 0.12;
+      const distance = customizing ? 8.4 : innerWidth < 760 ? 9.1 : 8.4;
       cameraGoal
         .copy(position)
         .addScaledVector(forward, Math.cos(angle) * distance)
         .addScaledVector(right, Math.sin(angle) * distance);
-      cameraGoal.y = position.y + (innerWidth < 760 ? 2.5 : 2.45);
-      const dir = position.clone().sub(cameraGoal).normalize();
-      const screenRight = new THREE.Vector3().crossVectors(dir, up).normalize();
-      lookGoal
-        .copy(position)
-        .addScaledVector(screenRight, innerWidth < 760 ? -0.1 : -1.65);
-      lookGoal.y = position.y + (innerWidth < 760 ? 0.1 : -0.2);
-      camera.fov = innerWidth < 760 ? 48 : 43;
+      cameraGoal.y = position.y + (customizing ? 2.05 : 2.45);
+      lookGoal.copy(position);
+      if (customizing) {
+        lookGoal.y += 0.28;
+        // A consistent horizontal car framing leaves space for the editor,
+        // even on a tall phone or a short split-screen window.
+        const horizontal = portraitBuild ? 45 : 65;
+        camera.fov = THREE.MathUtils.radToDeg(
+          2 *
+            Math.atan(
+              Math.tan(THREE.MathUtils.degToRad(horizontal / 2)) /
+                camera.aspect,
+            ),
+        );
+        const w = renderer.domElement.clientWidth,
+          h = renderer.domElement.clientHeight;
+        const previewCenter =
+          (Math.min(360, Math.max(220, h * 0.39)) + 56) * 0.53;
+        const offsetY = portraitBuild ? h * 0.5 - previewCenter : 0;
+        const offsetX = portraitBuild ? 0 : -w * 0.155;
+        const shifted = camera.view;
+        if (
+          w > 0 &&
+          h > 0 &&
+          (!shifted?.enabled ||
+            shifted.offsetX !== offsetX ||
+            shifted.offsetY !== offsetY ||
+            shifted.fullWidth !== w ||
+            shifted.fullHeight !== h)
+        ) {
+          camera.setViewOffset(w, h, offsetX, offsetY, w, h);
+        }
+      } else {
+        const dir = position.clone().sub(cameraGoal).normalize();
+        const screenRight = new THREE.Vector3()
+          .crossVectors(dir, up)
+          .normalize();
+        lookGoal.addScaledVector(screenRight, innerWidth < 760 ? -0.1 : -1.65);
+        lookGoal.y += innerWidth < 760 ? 0.1 : -0.2;
+        camera.fov = innerWidth < 760 ? 48 : 43;
+      }
     } else if (cameraMode === 1) {
       cameraGoal.copy(position).addScaledVector(forward, 1.24);
       cameraGoal.y += 0.87;
@@ -419,12 +517,7 @@ async function boot() {
     $('lap-time').textContent = formatTime(race.lapTime);
     $('lap-time').style.color = race.valid ? '' : '#f1a177';
     $('best-time').textContent = formatTime(save.bests[key()] ?? Infinity);
-    const powerLabel = physics.power
-      ? `${powers[physics.power].label} · ${physics.powerTime.toFixed(1)}s`
-      : '';
-    if ($('power-status').textContent !== powerLabel)
-      $('power-status').textContent = powerLabel;
-    $('power-status').classList.toggle('grip', physics.power === 'grip');
+    updatePowerHUD();
     $('assist-status').textContent = save.assists ? 'ASSISTS ON' : 'UNASSISTED';
     $('throttle-fill').style.width = `${lastInput.throttle * 100}%`;
     $('brake-fill').style.width = `${lastInput.brake * 100}%`;
@@ -436,6 +529,54 @@ async function boot() {
     world.gate.visible = phase === 'driving';
     drawMap();
   }
+  function updatePowerHUD() {
+    const active = physics.power;
+    const held = powerSlot.held;
+    const power = active ?? held;
+    const button = $('power-button');
+    const status = active
+      ? `${powers[active].label} · ${physics.powerTime.toFixed(1)}s`
+      : held
+        ? `${powers[held].label} ready`
+        : 'Power slot empty';
+    const hint = active
+      ? held
+        ? `${powers[held].label} queued`
+        : powers[active].hint
+      : held
+        ? 'Tap to use · X / □'
+        : 'Drive over a glowing pad';
+    if ($('power-status').textContent !== status)
+      $('power-status').textContent = status;
+    if ($('power-hint').textContent !== hint)
+      $('power-hint').textContent = hint;
+    const icon =
+      power === 'nitro'
+        ? 'ϟ'
+        : power === 'grip'
+          ? '⬢'
+          : power === 'air'
+            ? '▲'
+            : '◇';
+    if ($('power-icon').textContent !== icon)
+      $('power-icon').textContent = icon;
+    button.dataset.power = power ?? '';
+    button.dataset.active = String(!!active);
+    button.setAttribute(
+      'aria-disabled',
+      String(!held || !!active || phase !== 'driving' || countdown > 0),
+    );
+    $('power-meter').style.transform =
+      `scaleX(${active ? physics.powerTime / powers[active].seconds : held ? 1 : 0})`;
+  }
+  function usePower() {
+    if (phase !== 'driving' || countdown > 0) return;
+    const power = powerSlot.release(physics.power);
+    if (!power) return;
+    physics.activatePower(power);
+    updatePowerHUD();
+    message(`${powers[power].label.toUpperCase()} · ${powers[power].hint}`, 2);
+  }
   function start() {
     settings.close();
     controls.clear();
@@ -444,6 +585,7 @@ async function boot() {
     showRoom(false);
     physics.reset(0.003);
     pickups.reset();
+    powerSlot.reset(mode === 'practice' ? save.practicePower : undefined);
     physics.assists = save.assists;
     race = new RaceState(mode);
     race.previousProgress = 0.003;
@@ -517,6 +659,7 @@ async function boot() {
     const recoveryProgress =
       (race.nextCheckpoint - 1) / race.checkpointCount + 0.002;
     physics.reset(recoveryProgress);
+    powerSlot.reset();
     race.resetLap(recoveryProgress);
     autoRecoverTime = 0;
     message('Back on track. This lap will not count for a record.', 5);
@@ -588,6 +731,7 @@ async function boot() {
       return;
     }
     if (phase !== 'driving') return;
+    if (name === 'power') usePower();
     if (name === 'camera') {
       cameraMode = (cameraMode + 1) % 3;
       updateCamera(1, true);
@@ -596,6 +740,7 @@ async function boot() {
     if (name === 'recover') recover();
   }
   controls.onAction = action;
+  $('power-button').onclick = usePower;
   const cards = $('vehicle-options');
   VEHICLES.forEach((v, i) => {
     const card = document.createElement('button');
@@ -603,11 +748,7 @@ async function boot() {
     card.setAttribute('aria-label', `Select ${v.name}`);
     card.innerHTML = `<span class="vehicle-number">0${i + 1} / ${['GT', 'TWIN V8', 'OFF-ROAD'][i]}</span><span class="drivetrain">${v.drive}</span><h3>${v.name}</h3><p>${v.subtitle}</p><div class="vehicle-stats"><div>${v.power}<small>HP</small></div><div>${v.mass.toLocaleString()}<small>KG</small></div><div>${v.torque}<small>NM</small></div></div>`;
     card.title = v.description;
-    card.addEventListener('click', () => {
-      save.color = COLORS.indexOf(v.color);
-      setCar(i);
-      refreshPaint();
-    });
+    card.addEventListener('click', () => setCar(i));
     cards.append(card);
   });
   const paintNames = [
@@ -617,25 +758,100 @@ async function boot() {
     'Atlantic blue',
     'Crimson red',
   ];
+  function currentBuild() {
+    return save.builds[save.vehicle];
+  }
+  function updatePaint(value: string) {
+    currentBuild().paint = value;
+    car.paint.color.set(value);
+    refreshBuild();
+    persist();
+  }
   COLORS.forEach((color, i) => {
     const button = document.createElement('button');
     button.className = 'paint';
-    button.style.background = `#${color.toString(16).padStart(6, '0')}`;
+    button.style.background = paintHex(color);
     button.setAttribute('aria-label', paintNames[i]);
-    button.addEventListener('click', () => {
-      save.color = i;
-      car.paint.color.setHex(color);
-      refreshPaint();
-      persist();
-    });
+    button.title = paintNames[i];
+    button.addEventListener('click', () => updatePaint(paintHex(color)));
     $('paint-options').append(button);
   });
-  function refreshPaint() {
+  const colorInput = $<HTMLInputElement>('custom-paint');
+  colorInput.oninput = () => updatePaint(colorInput.value);
+  const fields = {
+    finish: finishes,
+    livery: liveries,
+    rims,
+    kit: kits,
+    glow: glows,
+  } as const;
+  function bindField<K extends keyof typeof fields>(
+    name: K,
+    options: readonly CarBuild[K][],
+  ) {
+    const select = $<HTMLSelectElement>(`build-${name}`);
+    options.forEach((value) => select.add(new Option(value, value)));
+    select.onchange = () => {
+      const chosen = options.find((value) => value === select.value);
+      if (!chosen) return;
+      currentBuild()[name] = chosen;
+      renderBuild();
+      persist();
+    };
+  }
+  bindField('finish', finishes);
+  bindField('livery', liveries);
+  bindField('rims', rims);
+  bindField('kit', kits);
+  bindField('glow', glows);
+  const starter = $<HTMLSelectElement>('build-power');
+  starter.add(new Option('None', ''));
+  for (const [id, power] of Object.entries(powers))
+    starter.add(new Option(power.label, id));
+  starter.onchange = () => {
+    save.practicePower = isPower(starter.value) ? starter.value : undefined;
+    persist();
+  };
+  function refreshBuild() {
+    const build = currentBuild();
+    $('build-name').textContent = VEHICLES[save.vehicle].name;
+    for (const key of Object.keys(fields) as (keyof typeof fields)[])
+      $<HTMLSelectElement>(`build-${key}`).value = build[key];
+    colorInput.value = build.paint;
+    starter.value = save.practicePower ?? '';
     document.querySelectorAll<HTMLButtonElement>('.paint').forEach((el, i) => {
-      el.classList.toggle('active', i === save.color);
-      el.setAttribute('aria-pressed', String(i === save.color));
+      const active = paintHex(COLORS[i]) === build.paint;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-pressed', String(active));
     });
   }
+  function openBuilder(open: boolean) {
+    customizing = open;
+    $('garage').classList.toggle('is-customizing', open);
+    visible('builder', open);
+    visible('build-angles', open);
+    $('garage').scrollTop = 0;
+    updateCamera(1, true);
+    $(open ? 'build-close' : 'build-open').focus();
+  }
+  $('build-open').onclick = () => openBuilder(true);
+  $('build-close').onclick = () => openBuilder(false);
+  $('build-reset').onclick = () => {
+    save.builds[save.vehicle] = stockBuild(save.vehicle);
+    refreshBuild();
+    renderBuild();
+    persist();
+  };
+  const views = ['view-front', 'view-side', 'view-rear'];
+  views.forEach((id, index) => {
+    $(id).onclick = () => {
+      buildAngle = index;
+      views.forEach((view, j) =>
+        $(view).setAttribute('aria-pressed', String(j === index)),
+      );
+      if (reduced) updateCamera(1, true);
+    };
+  });
   function chooseMode(value: RaceMode) {
     mode = value;
     for (const [id, m] of [
@@ -751,7 +967,6 @@ async function boot() {
   applyGraphics();
   applyTouch();
   setCar(save.vehicle);
-  refreshPaint();
   world.gate.visible = false;
   visible('loading', false);
   visible('garage', true);
@@ -809,13 +1024,12 @@ async function boot() {
             y,
             z,
             physics.signedSpeed,
+            !powerSlot.held,
           );
-          if (collected) {
-            physics.activatePower(collected);
+          if (collected && powerSlot.store(collected)) {
+            updatePowerHUD();
             message(
-              collected === 'nitro'
-                ? 'NITRO · extra pull on throttle'
-                : 'GRIP · more tire bite',
+              `${powers[collected].label.toUpperCase()} STORED · Use POWER when ready`,
               2,
             );
           }
@@ -896,6 +1110,14 @@ async function boot() {
         token.position.y = 0.94 + Math.sin(garageTime * 3.8 + i) * 0.13;
       }
     });
+    const effect = phase !== 'garage' && physics.power;
+    const color = effect
+      ? powers[effect].color
+      : glowColors[glows.indexOf(currentBuild().glow)];
+    underglow.visible = !!color && contactShadow.visible;
+    if (color) underglow.material.color.setHex(color);
+    underglow.material.opacity =
+      effect && !reduced ? 0.55 + Math.sin(garageTime * 13) * 0.15 : 0.47;
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -928,6 +1150,7 @@ async function boot() {
         onRoad: physics.onRoad,
         slip: physics.slip,
         power: physics.power,
+        heldPower: powerSlot.held,
         powerTime: physics.powerTime,
         wheelContacts: physics.vehicle.numWheelsOnGround,
         fps,

@@ -16,10 +16,15 @@ export function createPickupViews(scene: THREE.Scene) {
     color: 0x172135,
     metalness: 0.45,
   });
-  const geometry = new THREE.OctahedronGeometry(0.34);
+  const tokens = {
+    nitro: new THREE.OctahedronGeometry(0.34),
+    grip: new THREE.BoxGeometry(0.46, 0.46, 0.46).rotateZ(Math.PI / 4),
+    air: new THREE.TetrahedronGeometry(0.43),
+  };
   const materials = {
     nitro: new THREE.MeshBasicMaterial({ color: powers.nitro.color }),
     grip: new THREE.MeshBasicMaterial({ color: powers.grip.color }),
+    air: new THREE.MeshBasicMaterial({ color: powers.air.color }),
   };
   return pickupPads.map(({ position, yaw, power }) => {
     const group = new THREE.Group();
@@ -33,7 +38,7 @@ export function createPickupViews(scene: THREE.Scene) {
       chevron.position.set(0, 0.07, z);
       group.add(chevron);
     }
-    const token = new THREE.Mesh(geometry, materials[power]);
+    const token = new THREE.Mesh(tokens[power], materials[power]);
     token.position.y = 0.88;
     group.add(token);
     scene.add(group);
