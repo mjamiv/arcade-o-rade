@@ -1,3 +1,4 @@
+import { jump, jumpFaces, jumpVertices } from './jump.ts';
 import * as CANNON from 'cannon-es';
 import { terrainData, TERRAIN_STEP, TERRAIN_X, TERRAIN_Z } from './terrain.ts';
 import type { VehicleSpec } from './vehicles.ts';
@@ -24,6 +25,7 @@ export class DrivingPhysics {
   slip = 0;
   assists = true;
   reverse = false;
+  drift = 0;
   private shiftCooldown = 0;
   private reverseTimer = 0;
   constructor(spec: VehicleSpec) {
@@ -45,6 +47,16 @@ export class DrivingPhysics {
     terrain.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     terrain.updateAABB();
     this.world.addBody(terrain);
+    const ramp = new CANNON.Body({
+      mass: 0,
+      shape: new CANNON.ConvexPolyhedron({
+        vertices: jumpVertices.map(([x, y, z]) => new CANNON.Vec3(x, y, z)),
+        faces: jumpFaces,
+      }),
+      position: new CANNON.Vec3(jump.position.x, 0.02, jump.position.z),
+    });
+    ramp.quaternion.setFromEuler(0, jump.yaw, 0);
+    this.world.addBody(ramp);
     this.body = new CANNON.Body({
       mass: spec.mass,
       angularDamping: 0.2,
@@ -119,6 +131,7 @@ export class DrivingPhysics {
     this.reverse = false;
     this.reverseTimer = 0;
     this.steering = 0;
+    this.drift = 0;
     for (let i = 0; i < 4; i++) {
       this.vehicle.applyEngineForce(0, i);
       this.vehicle.setBrake(0, i);
@@ -137,7 +150,14 @@ export class DrivingPhysics {
     const lock =
       spec.steering /
       (1 + Math.abs(this.signedSpeed) * (this.assists ? 0.045 : 0.024));
-    const desired = input.steer * lock;
+    const requestedDrift =
+      input.handbrake && this.onRoad
+        ? Math.min(1, Math.max(0, (this.signedSpeed - 5) / 8))
+        : 0;
+    this.drift +=
+      (requestedDrift - this.drift) *
+      (1 - Math.exp(-dt * (requestedDrift > this.drift ? 4 : 9)));
+    const desired = input.steer * lock * (1 - this.drift * 0.17);
     this.steering +=
       (desired - this.steering) * Math.min(1, dt * (this.assists ? 5 : 8));
     vehicle.setSteeringValue(this.steering, 0);
@@ -195,7 +215,7 @@ export class DrivingPhysics {
       const brake = this.reverse ? 0 : input.brake;
       vehicle.setBrake(
         brake * spec.brake +
-          (input.handbrake && i >= 2 ? spec.brake * 1.6 : 0) +
+          (i >= 2 ? spec.brake * 0.28 * this.drift : 0) +
           (pedal < 0.01 && this.speed < 0.15 ? 2 : 0),
         i,
       );
@@ -204,7 +224,7 @@ export class DrivingPhysics {
       vehicle.wheelInfos[i].frictionSlip =
         spec.grip *
         (this.onRoad ? 1 : offroad) *
-        (input.handbrake && i >= 2 ? 0.42 : 1);
+        (i >= 2 ? 1 - 0.24 * this.drift : 1);
     }
     if (this.speed > 0.01) {
       const resistance =

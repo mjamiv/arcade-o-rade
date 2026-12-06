@@ -51,3 +51,9 @@ GitHub's GPU-less runner initially timed out on two concurrent desktop rendering
 - Playwright WebKit 26.6 on macOS with an iPad device profile passed start/Auto Go, manual-gas toggle, pause/resume, portrait/landscape rotation, visible-canvas sizing, and settings with no page errors; its driving screenshot was viewed. Multitouch pinch and sliding-input automation uses Chromium CDP, not WebKit.
 - Physical iPad Safari, browser-toolbar animation, OS gestures, safe-area cutouts, battery/thermal performance and the intended player's comfort remain device-playtest gaps. Emulation is not physical-device certification.
 - No circuit, physics, record-key or save-version changes. The existing physics suite still exercises valid three-lap runs for all three vehicles.
+
+## After Dark
+
+- Physics tests: all three cars finish valid three-lap runs using steering/pedals; controlled ramp approaches verify airborne suspension and four-wheel landing. Additional checks cover progressive drift and preservation of both record categories.
+- Chromium browser suite: 14 passed, six skipped by project/input scope. This includes iPad-landscape emulation, touch drift and brake priority, rotation, recovery, and camera changes. Default graphics visually inspected in Chromium.
+- Real iPad Safari performance and a full race through the browser input adapter remain unverified.

@@ -1,3 +1,4 @@
+import { addNightDetails } from './night.ts';
 import * as THREE from 'three';
 import {
   terrainData,
@@ -88,8 +89,8 @@ function addMesh(
   return m;
 }
 export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
-  scene.background = new THREE.Color(0xb2cbd2);
-  scene.fog = new THREE.FogExp2(0xc1d1cf, 0.00075);
+  scene.background = new THREE.Color(0x0d1331);
+  scene.fog = new THREE.FogExp2(0x202249, 0.0016);
   const sky = new Sky();
   sky.scale.setScalar(8000);
   const uniforms = sky.material.uniforms;
@@ -103,19 +104,19 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     THREE.MathUtils.degToRad(238),
   );
   uniforms.sunPosition.value.copy(sun);
-  scene.add(sky);
+  addNightDetails(scene);
   const envScene = new THREE.Scene();
   const envSky = sky.clone();
   envScene.add(envSky);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(envScene, 0.03);
   scene.environment = env.texture;
-  scene.environmentIntensity = 0.18;
+  scene.environmentIntensity = 0.26;
   pmrem.dispose();
-  scene.add(new THREE.HemisphereLight(0xc4e0fa, 0x706044, 1.1));
-  const light = new THREE.DirectionalLight(0xfff1d1, 2.7);
+  scene.add(new THREE.HemisphereLight(0xafc5ff, 0x3b1852, 1.35));
+  const light = new THREE.DirectionalLight(0xd0dcff, 1.55);
   light.position.copy(sun.clone().multiplyScalar(180));
-  light.castShadow = true;
+
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.camera.left = -42;
   light.shadow.camera.right = 42;
@@ -128,7 +129,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   scene.add(light);
   scene.add(light.target);
   const asphalt = canvasTexture((ctx) => {
-    ctx.fillStyle = '#383d40';
+    ctx.fillStyle = '#25283c';
     ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 24000; i++) {
       const v = Math.floor(40 + rand() * 65);
@@ -198,6 +199,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     landGeo,
     new THREE.MeshStandardMaterial({
       map: grass,
+      color: 0x7595b3,
       roughness: 1,
       vertexColors: true,
     }),
@@ -208,7 +210,8 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     strip(-TRACK_WIDTH / 2, TRACK_WIDTH / 2, 0.015),
     new THREE.MeshStandardMaterial({
       map: asphalt,
-      roughness: 0.94,
+      roughness: 0.53,
+      metalness: 0.16,
       side: THREE.DoubleSide,
     }),
   );
@@ -275,7 +278,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     scene,
     new THREE.PlaneGeometry(6000, 6000),
     new THREE.MeshPhysicalMaterial({
-      color: 0x3c8194,
+      color: 0x18264b,
       roughness: 0.26,
       metalness: 0.28,
       clearcoat: 0.7,

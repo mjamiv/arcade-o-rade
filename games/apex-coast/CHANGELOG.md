@@ -21,3 +21,9 @@
 - Local versioned saves, graphics settings, speed units, and WebGL recovery guidance.
 
 This is the first playable release, not a completed commercial simulation. Physical phone/tablet testing and feedback from the intended player are the next validation steps.
+
+## Unreleased — After Dark
+
+- Neon coastal skyline, illuminated track edges, and an opening-straight jump.
+- The drift pedal eases into rear slip above parking speeds instead of snapping to full handbrake.
+- Night circuit records use separate keys; earlier times and iPad settings are retained.

@@ -177,3 +177,41 @@ test('touch auto-go defaults on and preserves explicit preferences and existing 
     true,
   );
 });
+
+test('the drift pedal ramps in without grabbing at parking speeds and restores rear grip on release', () => {
+  const p = new DrivingPhysics(VEHICLES[0]);
+  step(p, 1, { ...idle, handbrake: true });
+  assert.equal(p.drift, 0);
+  p.body.velocity.set(0, 0, -15);
+  step(p, 0.1, { ...idle, handbrake: true });
+  assert.ok(p.drift > 0.15 && p.drift < 0.4);
+  assert.ok(p.vehicle.wheelInfos[2].frictionSlip > p.spec.grip * 0.9);
+  step(p, 0.5);
+  assert.ok(p.drift < 0.01);
+});
+
+test('all three cars lift clear of the ramp and return to the road', () => {
+  for (const spec of VEHICLES) {
+    const p = new DrivingPhysics(spec);
+    p.reset(0.026);
+    step(p, 1);
+    const pose = trackPose(0.033);
+    p.body.velocity.set(pose.tangent.x * 18, 0, pose.tangent.z * 18);
+    let air = 0;
+    let landed = false;
+    for (let i = 0; i < 230; i++) {
+      p.update({ ...idle, throttle: 1 }, 1 / 120);
+      if (p.vehicle.numWheelsOnGround === 0 && p.body.position.y > 1) air++;
+      if (air > 15 && p.vehicle.numWheelsOnGround === 4) landed = true;
+    }
+    assert.ok(air > 15 && landed, spec.id);
+  }
+});
+
+test('night and original circuit best times survive together', () => {
+  const bests = { 'vantage-assisted': 99, 'neon-vantage-assisted': 103 };
+  assert.deepEqual(
+    parseSave(JSON.stringify({ version: 1, bests })).bests,
+    bests,
+  );
+});
