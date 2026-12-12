@@ -71,7 +71,9 @@
         ></div>
         <div class="launch-row">
           <div class="mode-options" role="group" aria-label="Driving mode">
-            <button id="mode-trial" class="mode active" aria-pressed="true">
+            <button id="mode-duel" class="mode" aria-pressed="false">
+              NIGHT DUEL <small>1 LAP · BEAT THE GHOST</small></button
+            ><button id="mode-trial" class="mode active" aria-pressed="true">
               TIME TRIAL <small>3 LAPS · CHASE YOUR BEST</small></button
             ><button id="mode-practice" class="mode" aria-pressed="false">
               FREE DRIVE <small>NO CLOCK TO BEAT</small>
@@ -81,6 +83,14 @@
             DRIVE THE COAST <span>↗</span>
           </button>
         </div>
+        <label id="rival-picker" class="hidden"
+          >CHALLENGER
+          <select id="rival-tier">
+            <option>Beacon · 1:55</option>
+            <option>Voltage · 1:28</option>
+            <option>Eclipse · 1:09</option>
+          </select></label
+        >
         <div class="garage-footer">
           <span>REAL SUSPENSION. DISTINCT HANDLING. PURE DRIVING.</span
           ><button id="controls-open">VIEW CONTROLS <span>↗</span></button>

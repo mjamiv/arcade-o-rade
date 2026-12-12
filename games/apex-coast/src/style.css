@@ -2010,3 +2010,27 @@ body.touch .power-key {
     bottom: 110px;
   }
 }
+
+#mode-duel {
+  color: #74f2ed;
+}
+.mode-options .mode {
+  flex: 1;
+  min-width: 0;
+}
+#rival-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-top: 6px;
+  font: bold 11px system-ui;
+  letter-spacing: 0.12em;
+  color: #74f2ed;
+}
+#rival-tier {
+  background: #14262e;
+  color: white;
+  border: 1px solid #3c7777;
+  border-radius: 4px;
+  padding: 4px;
+}

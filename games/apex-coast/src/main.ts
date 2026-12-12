@@ -11,6 +11,8 @@ import { DrivingPhysics } from './physics.ts';
 import type { DriveInput } from './physics.ts';
 import { Controls } from './input.ts';
 import { EngineAudio } from './audio.ts';
+import { rivals, rivalProgress, gateGap, duelResult } from './duel.ts';
+import { createRival } from './rival-view.ts';
 import { RaceState } from './race.ts';
 import type { RaceMode } from './race.ts';
 import {
@@ -102,6 +104,9 @@ async function boot() {
   const circuit = new THREE.Group();
   circuit.add(...scene.children.slice());
   scene.add(circuit);
+  const ghost = createRival();
+  circuit.add(ghost.root);
+  let rival: (typeof rivals)[number] = rivals[0];
   const showroom = createShowroom();
   scene.add(showroom);
   const coastSky = scene.background;
@@ -203,7 +208,7 @@ async function boot() {
     ctx = map.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function key() {
-    return `custom-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
+    return `${mode === 'duel' ? 'duel' : 'custom'}-${VEHICLES[save.vehicle].id}-${save.assists ? 'assisted' : 'unassisted'}`;
   }
   function message(text: string, seconds = 3) {
     $('race-message').textContent = text;
@@ -487,6 +492,13 @@ async function boot() {
       ctx.fillStyle = `#${powers[power].color.toString(16).padStart(6, '0')}`;
       ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
     });
+    if (ghost.root.visible) {
+      const [rx, ry] = draw(ghost.root.position.x, ghost.root.position.z);
+      ctx.fillStyle = rival.color;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.atan2(f.x, -f.z));
@@ -514,6 +526,22 @@ async function boot() {
     $('lap-label').textContent = mode === 'practice' ? 'FREE DRIVE' : 'LAP';
     $('lap').innerHTML =
       `${String(Math.min(race.lap, mode === 'practice' ? 99 : 3)).padStart(2, '0')} <i>/ ${mode === 'practice' ? '∞' : '03'}</i>`;
+    if (mode === 'duel') {
+      const gap =
+        (rivalProgress(race.elapsed, rival.seconds) -
+          Math.min(
+            race.nextCheckpoint / 16,
+            Math.max((race.nextCheckpoint - 1) / 16, trackInfo.progress),
+          )) *
+        trackLength;
+      $('lap-label').textContent = rival.name.toUpperCase();
+      $('lap').textContent =
+        countdown > 0
+          ? 'GRID'
+          : Math.abs(gap) < 2
+            ? 'EVEN'
+            : Math.round(Math.abs(gap)) + 'm ' + (gap > 0 ? 'BACK' : 'LEAD');
+    }
     $('lap-time').textContent = formatTime(race.lapTime);
     $('lap-time').style.color = race.valid ? '' : '#f1a177';
     $('best-time').textContent = formatTime(save.bests[key()] ?? Infinity);
@@ -589,6 +617,13 @@ async function boot() {
     physics.assists = save.assists;
     race = new RaceState(mode);
     race.previousProgress = 0.003;
+    rival =
+      rivals[$<HTMLSelectElement>('rival-tier').selectedIndex] ?? rivals[0];
+    ghost.root.visible = mode === 'duel';
+    if (ghost.root.visible) {
+      ghost.paint(rival.color);
+      ghost.place(rivalProgress(0, rival.seconds));
+    }
     newRecord = false;
     countdown = 3.3;
     accumulator = 0;
@@ -604,7 +639,9 @@ async function boot() {
     message(
       mode === 'practice'
         ? 'Take your time. Learn the road.'
-        : 'Three laps. Brake early, steer smoothly.',
+        : mode === 'duel'
+          ? 'One clean lap. Beat ' + rival.name + ' to the stripe.'
+          : 'Three laps. Brake early, steer smoothly.',
       5,
     );
     snapCar();
@@ -694,6 +731,16 @@ async function boot() {
             : '✓';
     $('result-title').innerHTML = 'COAST<br />CONQUERED.';
     $('result-subtitle').textContent = `${medal} RUN · ${physics.spec.name}`;
+    if (mode === 'duel') {
+      $('result-title').textContent = duelResult(best, rival.seconds);
+      $('result-subtitle').textContent = Number.isFinite(best)
+        ? rival.name.toUpperCase() +
+          ' · ' +
+          Math.abs(best - rival.seconds).toFixed(2) +
+          's margin · target ' +
+          formatTime(rival.seconds)
+        : 'Recovery lap · retry for a ranked duel';
+    }
     $('result-times').replaceChildren();
     race.times.forEach((time, i) => {
       const row = document.createElement('div');
@@ -854,7 +901,9 @@ async function boot() {
   });
   function chooseMode(value: RaceMode) {
     mode = value;
+    visible('rival-picker', mode === 'duel');
     for (const [id, m] of [
+      ['mode-duel', 'duel'],
       ['mode-trial', 'time-trial'],
       ['mode-practice', 'practice'],
     ]) {
@@ -862,6 +911,7 @@ async function boot() {
       $(id).setAttribute('aria-pressed', String(m === mode));
     }
   }
+  $('mode-duel').onclick = () => chooseMode('duel');
   $('mode-trial').onclick = () => chooseMode('time-trial');
   $('mode-practice').onclick = () => chooseMode('practice');
   $('start').onclick = start;
@@ -1037,11 +1087,29 @@ async function boot() {
             physics.body.position.x,
             physics.body.position.z,
           );
+          const beforeGate = race.nextCheckpoint;
           const lapCompleted = race.update(
             1 / 120,
             trackInfo.progress,
             trackInfo.distance < TRACK_WIDTH / 2 + 1.5,
           );
+          if (
+            mode === 'duel' &&
+            !lapCompleted &&
+            race.nextCheckpoint !== beforeGate &&
+            beforeGate % 4 === 0
+          ) {
+            const gap = gateGap(race.elapsed, beforeGate, rival.seconds);
+            message(
+              'SECTOR ' +
+                beforeGate / 4 +
+                ' · ' +
+                Math.abs(gap).toFixed(1) +
+                's ' +
+                (gap > 0 ? 'BEHIND' : 'AHEAD'),
+              3,
+            );
+          }
           if (lapCompleted) {
             const time = race.times.at(-1)!;
             if (
@@ -1067,6 +1135,8 @@ async function boot() {
         }
       }
       if (accumulator > 0.1) accumulator = 0;
+      if (ghost.root.visible)
+        ghost.place(rivalProgress(race.elapsed, rival.seconds));
       lastBrake = lastInput.brake;
       syncCar(Math.min(1, accumulator / fixedStep));
       updateCamera(dt);
