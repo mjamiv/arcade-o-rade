@@ -1,4 +1,4 @@
-export type RaceMode = 'time-trial' | 'practice';
+export type RaceMode = 'time-trial' | 'practice' | 'duel';
 export class RaceState {
   mode: RaceMode;
   lap = 1;
@@ -14,6 +14,7 @@ export class RaceState {
   distance = 0;
   constructor(mode: RaceMode) {
     this.mode = mode;
+    if (mode === 'duel') this.laps = 1;
   }
   resetLap(progress: number) {
     this.valid = false;
@@ -48,7 +49,7 @@ export class RaceState {
       this.nextCheckpoint = 1;
       this.distance = 0;
       this.valid = true;
-      if (this.mode === 'time-trial' && this.lap > this.laps)
+      if (this.mode !== 'practice' && this.lap > this.laps)
         this.finished = true;
       return true;
     }

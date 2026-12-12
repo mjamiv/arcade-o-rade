@@ -52,3 +52,5 @@ No accounts, network gameplay, analytics, purchases, downloaded car models, or r
 Open the game in Safari, rotate to landscape, then tap **Drive the Coast**. **Auto Go** is on by default: hold or slide across the left arrows to steer. Hold **BRAKE** to slow down (keep holding at a stop to reverse). Hold **DRIFT** while steering for a handbrake turn. Tap **AUTO GO** off if you prefer to hold **GAS** yourself. ↻ returns the car to the road, and Ⅱ pauses. Rotation pauses the drive automatically.
 
 The controls are kart-inspired; there are no item attacks or drift boosts. Device/browser zoom already applied before loading may need resetting once. The game does not require fullscreen or Home Screen installation.
+
+**Night Duel:** Select a challenger in the garage, then beat its fixed pace over one clean lap. The hologram is non-contact; its dot on the map matches its paint. The HUD shows the distance to the rival, with timed splits every four gates. A recovery still lets you finish, but not win. Duel records do not replace Time Trial records.

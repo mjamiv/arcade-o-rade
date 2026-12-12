@@ -38,3 +38,5 @@ This is the first playable release, not a completed commercial simulation. Physi
 - Neon coastal skyline, illuminated track edges, and an opening-straight jump.
 - The drift pedal eases into rear slip above parking speeds instead of snapping to full handbrake.
 - Night circuit records use separate keys; earlier times and iPad settings are retained.
+
+- Night Duel: race one lap against one of three non-contact hologram rivals, with live distance, sector splits and a clean-lap finish margin. Duel records are separate from three-lap times.
