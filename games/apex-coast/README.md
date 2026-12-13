@@ -54,3 +54,7 @@ Open the game in Safari, rotate to landscape, then tap **Drive the Coast**. **Au
 The controls are kart-inspired; there are no item attacks or drift boosts. Device/browser zoom already applied before loading may need resetting once. The game does not require fullscreen or Home Screen installation.
 
 **Night Duel:** Select a challenger in the garage, then beat its fixed pace over one clean lap. The hologram is non-contact; its dot on the map matches its paint. The HUD shows the distance to the rival, with timed splits every four gates. A recovery still lets you finish, but not win. Duel records do not replace Time Trial records.
+
+### Solstice Bay
+
+Choose Open World in the garage. Drive with WASD or arrows, Space to drift, X for nitro, C for camera and R to recover. Press Escape to pause or select MAP. Tap a numbered spot to pin it or a job to begin a pickup. Drive through yellow rings to collect sunstones. Hold a slide to build a drift chain and refill boost. Tap GO next to a discovered place to travel there outside an active delivery. Screens with touch controls also have Auto Go in the map. Browser-local only.

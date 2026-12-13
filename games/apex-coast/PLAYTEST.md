@@ -64,3 +64,7 @@ GitHub's GPU-less runner initially timed out on two concurrent desktop rendering
 - Inspected actual showroom images for all three cars: Balanced desktop and portrait phone emulation, and Low short-landscape iPad emulation. The side view fits the GT without clipping on a portrait phone. Cars remain original stylized procedural models.
 - A customized GT completed three valid browser laps using the standard gamepad input path with a virtual controller, an accelerated test clock and no movement or race-state injection. The pilot collected and activated Nitro, jumped and regained all four wheel contacts, reached Results, and saved a new personal best in the Custom Garage category. Results: **1:33.625 / 1:31.858 / 1:31.842**. No uncaught browser errors. The accelerated test is not an FPS benchmark or physical-controller test.
 - Physical iPad and Android performance and Safari behavior for this revision are not certified.
+
+### Solstice Bay preview
+
+Desktop Chromium keyboard and emulated phone Auto Go completed Downtown Dash on the initial build, reaching Sol City with three sunstones. All three vehicle physics fixtures reached the destination on straight throttle. Check the map, pause, steering, saved times, and orientation on a physical iPad before shipping. Decorative objects are not all solid. No claim of physical-device performance.

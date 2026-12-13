@@ -17,7 +17,15 @@ export interface DriveInput {
   handbrake: boolean;
   allowReverse?: boolean;
 }
+export interface DriveSurface {
+  heights: number[][];
+  step: number;
+  x: number;
+  z: number;
+  road: (x: number, z: number) => boolean;
+}
 export class DrivingPhysics {
+  private surface?: DriveSurface;
   world: CANNON.World;
   body: CANNON.Body;
   vehicle: CANNON.RaycastVehicle;
@@ -43,7 +51,8 @@ export class DrivingPhysics {
   }
   private shiftCooldown = 0;
   private reverseTimer = 0;
-  constructor(spec: VehicleSpec) {
+  constructor(spec: VehicleSpec, surface?: DriveSurface) {
+    this.surface = surface;
     this.spec = spec;
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.81, 0) });
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
@@ -53,16 +62,22 @@ export class DrivingPhysics {
     const ground = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() });
     ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     ground.updateAABB();
-    this.world.addBody(ground);
+    if (!surface) this.world.addBody(ground);
     const terrain = new CANNON.Body({
       mass: 0,
-      shape: new CANNON.Heightfield(terrainData, { elementSize: TERRAIN_STEP }),
-      position: new CANNON.Vec3(TERRAIN_X, -0.035, TERRAIN_Z),
+      shape: new CANNON.Heightfield(surface?.heights ?? terrainData, {
+        elementSize: surface?.step ?? TERRAIN_STEP,
+      }),
+      position: new CANNON.Vec3(
+        surface?.x ?? TERRAIN_X,
+        surface ? 0 : -0.035,
+        surface?.z ?? TERRAIN_Z,
+      ),
     });
     terrain.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     terrain.updateAABB();
     this.world.addBody(terrain);
-    for (const jump of jumps) {
+    for (const jump of surface ? [] : jumps) {
       const ramp = new CANNON.Body({
         mass: 0,
         collisionFilterGroup: RAMP_GROUP,
@@ -171,8 +186,10 @@ export class DrivingPhysics {
     const forward = body.quaternion.vmult(new CANNON.Vec3(0, 0, -1));
     this.signedSpeed = body.velocity.dot(forward);
     this.speed = body.velocity.length();
-    const near = nearestTrack(body.position.x, body.position.z);
-    this.onRoad = near.distance < TRACK_WIDTH / 2 + 0.6;
+    const { x, z } = body.position;
+    this.onRoad = this.surface
+      ? this.surface.road(x, z)
+      : nearestTrack(x, z).distance < TRACK_WIDTH / 2 + 0.6;
     const side = body.quaternion.vmult(new CANNON.Vec3(1, 0, 0));
     this.slip = Math.abs(body.velocity.dot(side));
     // Digital input is smoothed, not teleported. At speed steering lock is reduced.

@@ -1,6 +1,7 @@
 import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-800.css';
 import './style.css';
+import { openBay } from './bay.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VEHICLES, COLORS } from './vehicles.ts';
@@ -76,6 +77,11 @@ const emptyInput: DriveInput = {
 
 async function boot() {
   await new Promise((resolve) => requestAnimationFrame(resolve));
+  if (location.hash === '#bay') return openBay(save);
+  $('bay-launch').onclick = () => {
+    location.hash = 'bay';
+    location.reload();
+  };
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
