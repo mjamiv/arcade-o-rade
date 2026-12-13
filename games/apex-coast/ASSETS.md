@@ -12,3 +12,5 @@ All geometry, textures, sounds, UI, and marks are created in code for this proje
 | cannon-es                                                                                   | cannon-es contributors; based on cannon.js                              | MIT                                                                          | npm `cannon-es`; attribution retained in third-party notices                 |
 
 See `public/THIRD-PARTY-NOTICES.txt` for shipped license text. npm lockfile records exact library versions. Type declarations and build tools are development dependencies, not separate game artwork.
+
+Solstice Bay: original procedural island, roads, sky/water shaders, structures, balloons, vegetation, map, particles and synthesized pickup notes in src/island.ts, src/bay-view.ts, src/bay.ts and src/bay.css. Uses the same Three.js, cannon-es and Barlow Condensed licenses above.

@@ -40,3 +40,7 @@ This is the first playable release, not a completed commercial simulation. Physi
 - Night circuit records use separate keys; earlier times and iPad settings are retained.
 
 - Night Duel: race one lap against one of three non-contact hologram rivals, with live distance, sector splits and a clean-lap finish margin. Duel records are separate from three-lap times.
+
+### Unreleased — Solstice Bay
+
+Added an optional open world with nine destinations, seven timed courier routes, 31 sunstones, drift chains, rechargeable boost and a saved exploration passport. Timed circuit, Night Duel and garage records remain separate.
